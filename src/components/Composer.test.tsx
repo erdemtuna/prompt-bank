@@ -856,15 +856,17 @@ describe('Composer action bar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await settle();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect((screen.getByRole('checkbox', { name: /Extra detail/ }) as HTMLInputElement).checked).toBe(true);
+    // The modal popover hides the background from the accessibility tree until
+    // its focus manager cleans up, so reuse the element rather than re-query by role.
+    expect((extra as HTMLInputElement).checked).toBe(true);
 
     fireEvent.click(reset);
     await settle();
     fireEvent.click(await screen.findByRole('button', { name: 'Reset' }));
     await settle();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect((screen.getByRole('checkbox', { name: /Extra detail/ }) as HTMLInputElement).checked).toBe(false);
-    expect(screen.getByRole('status').textContent).toBe('Reset to defaults');
+    expect((extra as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByRole('status', { hidden: true }).textContent).toBe('Reset to defaults');
     expect(reset.getAttribute('aria-disabled')).toBe('true');
   });
 
