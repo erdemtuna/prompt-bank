@@ -18,7 +18,7 @@ const useStyles = makeStyles({
     padding: tokens.spacingVerticalS,
     borderRadius: tokens.borderRadiusMedium,
     backgroundColor: tokens.colorNeutralBackground2,
-    fontFamily: tokens.fontFamilyMonospace
+    fontFamily: tokens.fontFamilyBase
   },
   metadata: {
     display: 'grid',

@@ -1,8 +1,10 @@
-import { Input, Select, Slider, Text, Textarea, Tooltip, makeStyles } from '@fluentui/react-components';
-import { CheckmarkRegular, CheckmarkCircleRegular, ErrorCircleRegular, InfoRegular } from '@fluentui/react-icons';
+import { Button, Input, Popover, PopoverSurface, PopoverTrigger, Select, Slider, Text, Textarea, Tooltip, makeStyles, mergeClasses } from '@fluentui/react-components';
+import { ArrowResetRegular, CheckmarkRegular, CheckmarkCircleRegular, CopyRegular, DocumentCopyRegular, ErrorCircleRegular, InfoRegular } from '@fluentui/react-icons';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { composeModelLabel, composePrompt, initialOptionValues, initialVariableValues, normalizeOptionValues, planCompositionMarkers, promptModelRoleRequirements, type CompositionControlOrigin, type CompositionMarker, type OptionValues, type VariableValues } from '../data/composer';
 import type { ModelPreset, ModelPresetVariant, ModelRoleRequirement, Prompt, PromptOption, PromptVariable, ValidationIssue } from '../data/schemas';
+import { isDesktop, promptFilePath, toCommandError, type PromptFileReference } from '../data/desktopClient';
+import { useControlStyles } from './controlStyles';
 import { formatCount, shortcutModifier, shouldUseTextarea } from './promptUi';
 
 const useStyles = makeStyles({
@@ -46,12 +48,12 @@ const useStyles = makeStyles({
     alignItems: 'center'
   },
   metaItem: {
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '11px',
+    fontFamily: 'var(--sw-sans)',
+    fontSize: '13px',
     fontWeight: 500,
-    letterSpacing: '0.12em',
-    textTransform: 'uppercase',
-    color: 'var(--sw-muted)'
+    color: 'var(--sw-muted)',
+    display: 'inline-block',
+    '::first-letter': { textTransform: 'uppercase' }
   },
   metaDot: {
     width: '4px',
@@ -100,54 +102,57 @@ const useStyles = makeStyles({
     display: 'flex',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: '16px',
+    gap: '8px',
     flexShrink: 0
   },
-  copyButton: {
-    appearance: 'none',
-    cursor: 'pointer',
+  feedbackRegion: {
     display: 'inline-flex',
     alignItems: 'center',
-    gap: '12px',
-    border: 'none',
-    borderRadius: 0,
-    padding: '14px 22px',
-    backgroundColor: 'var(--sw-ink)',
-    color: '#ffffff',
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '12px',
-    fontWeight: 600,
-    letterSpacing: '0.14em',
-    textTransform: 'uppercase',
-    transitionProperty: 'background-color, transform',
-    transitionDuration: '120ms',
-    ':hover': {
-      backgroundColor: 'var(--sw-accent)'
-    },
-    ':active': {
-      transform: 'translateY(1px)'
-    },
-    ':focus-visible': {
-      outline: '2px solid var(--sw-accent)',
-      outlineOffset: '3px'
-    },
-    ':disabled': {
-      cursor: 'not-allowed',
-      backgroundColor: 'var(--sw-fill)',
-      color: 'var(--sw-muted)'
-    }
+    minWidth: 0,
+    marginLeft: '4px',
+    // An empty live region must stay in the accessibility tree to announce the
+    // next message, so it collapses instead of disappearing.
+    ':empty': { marginLeft: '-8px' }
   },
-  copyArrow: {
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '14px'
+  pathTooltip: {
+    display: 'grid',
+    gap: '2px'
+  },
+  pathTooltipTitle: {
+    fontWeight: 600
+  },
+  pathTooltipPath: {
+    overflowWrap: 'anywhere',
+    color: 'var(--sw-muted)'
+  },
+  resetSurface: {
+    display: 'grid',
+    gap: '6px',
+    maxWidth: '280px',
+    padding: '12px 14px',
+    borderRadius: '2px',
+    fontFamily: 'var(--sw-sans)',
+    fontSize: '13px'
+  },
+  resetTitle: {
+    fontWeight: 600,
+    color: 'var(--sw-ink)'
+  },
+  resetBody: {
+    color: 'var(--sw-muted)',
+    lineHeight: 1.45
+  },
+  resetActions: {
+    display: 'flex',
+    gap: '8px',
+    marginTop: '6px'
   },
   feedback: {
     display: 'inline-flex',
     alignItems: 'center',
     gap: '8px',
-    fontFamily: 'var(--sw-mono)',
+    fontFamily: 'var(--sw-sans)',
     fontSize: '12px',
-    letterSpacing: '0.04em'
   },
   feedbackOk: {
     color: 'var(--sw-ink)'
@@ -156,16 +161,13 @@ const useStyles = makeStyles({
     color: 'var(--sw-accent-strong)'
   },
   disabledReason: {
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '11px',
-    letterSpacing: '0.06em',
+    fontFamily: 'var(--sw-sans)',
+    fontSize: '12px',
     color: 'var(--sw-muted)'
   },
   shortcutHint: {
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '11px',
-    letterSpacing: '0.08em',
-    textTransform: 'uppercase',
+    fontFamily: 'var(--sw-sans)',
+    fontSize: '12px',
     color: 'var(--sw-muted)',
     whiteSpace: 'nowrap',
     '@media (max-width: 900px)': { display: 'none' }
@@ -193,17 +195,14 @@ const useStyles = makeStyles({
     flexShrink: 0
   },
   previewLabel: {
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '11px',
-    fontWeight: 500,
-    letterSpacing: '0.14em',
-    textTransform: 'uppercase',
-    color: 'var(--sw-muted)'
+    fontFamily: 'var(--sw-sans)',
+    fontSize: '13px',
+    fontWeight: 600,
+    color: 'var(--sw-ink)'
   },
   charCount: {
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '11px',
-    letterSpacing: '0.08em',
+    fontFamily: 'var(--sw-sans)',
+    fontSize: '12px',
     color: 'var(--sw-muted)',
     fontVariantNumeric: 'tabular-nums'
   },
@@ -218,8 +217,8 @@ const useStyles = makeStyles({
     border: '1px solid var(--sw-rule)',
     borderLeft: '2px solid var(--sw-ink)',
     color: 'var(--sw-ink)',
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '13px',
+    fontFamily: 'var(--sw-sans)',
+    fontSize: '14px',
     lineHeight: 1.65,
     whiteSpace: 'pre-wrap',
     overflowWrap: 'anywhere',
@@ -332,11 +331,9 @@ const useStyles = makeStyles({
     gap: '16px'
   },
   eyebrow: {
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '11px',
+    fontFamily: 'var(--sw-sans)',
+    fontSize: '13px',
     fontWeight: 600,
-    letterSpacing: '0.16em',
-    textTransform: 'uppercase',
     color: 'var(--sw-ink)',
     paddingBottom: '10px',
     borderBottom: '1px solid var(--sw-rule)'
@@ -484,11 +481,9 @@ const useStyles = makeStyles({
   },
   variantLabel: {
     alignSelf: 'start',
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '10px',
+    fontFamily: 'var(--sw-sans)',
+    fontSize: '12px',
     fontWeight: 500,
-    letterSpacing: '0.1em',
-    textTransform: 'uppercase',
     color: 'var(--sw-muted)'
   },
   field: {
@@ -514,35 +509,35 @@ const useStyles = makeStyles({
   },
   modelRoleLabel: {
     alignSelf: 'start',
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '10px',
+    fontFamily: 'var(--sw-sans)',
+    fontSize: '12px',
     fontWeight: 500,
-    letterSpacing: '0.02em',
-    textTransform: 'uppercase',
-    color: 'var(--sw-muted)'
+    color: 'var(--sw-muted)',
+    display: 'inline-block',
+    '::first-letter': { textTransform: 'uppercase' }
   },
   titleHelpLabel: {
     alignItems: 'baseline'
   },
   labelText: {
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '11px',
+    fontFamily: 'var(--sw-sans)',
+    fontSize: '13px',
     fontWeight: 500,
-    letterSpacing: '0.1em',
-    textTransform: 'uppercase',
-    color: 'var(--sw-muted)'
+    color: 'var(--sw-ink)',
+    display: 'inline-block',
+    '::first-letter': { textTransform: 'uppercase' }
   },
   req: {
     color: 'var(--sw-accent-strong)',
-    fontFamily: 'var(--sw-mono)',
+    fontFamily: 'var(--sw-sans)',
     fontSize: '12px'
   },
   fieldError: {
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '10px',
-    letterSpacing: '0.08em',
-    textTransform: 'uppercase',
-    color: 'var(--sw-accent-strong)'
+    fontFamily: 'var(--sw-sans)',
+    fontSize: '12px',
+    color: 'var(--sw-accent-strong)',
+    display: 'inline-block',
+    '::first-letter': { textTransform: 'uppercase' }
   },
   underlineField: {
     width: '100%',
@@ -596,9 +591,8 @@ const useStyles = makeStyles({
     color: 'var(--sw-ink)'
   },
   emptyInputs: {
-    fontFamily: 'var(--sw-mono)',
+    fontFamily: 'var(--sw-sans)',
     fontSize: '12px',
-    letterSpacing: '0.04em',
     color: 'var(--sw-muted)'
   },
   rawDetails: {
@@ -609,11 +603,9 @@ const useStyles = makeStyles({
   },
   rawSummary: {
     cursor: 'pointer',
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '11px',
+    fontFamily: 'var(--sw-sans)',
+    fontSize: '13px',
     fontWeight: 600,
-    letterSpacing: '0.14em',
-    textTransform: 'uppercase',
     color: 'var(--sw-muted)',
     ':hover': {
       color: 'var(--sw-ink)'
@@ -626,8 +618,8 @@ const useStyles = makeStyles({
     maxHeight: '220px',
     padding: '16px',
     backgroundColor: 'var(--sw-fill)',
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '12px',
+    fontFamily: 'var(--sw-sans)',
+    fontSize: '13px',
     lineHeight: 1.6,
     color: 'var(--sw-ink)'
   },
@@ -679,11 +671,21 @@ const useStyles = makeStyles({
 });
 
 const TEXT_SCROLL_DEBOUNCE_MS = 300;
+export const FEEDBACK_TIMEOUT_MS = 2500;
+
+type Feedback = {
+  kind: 'success' | 'error';
+  message: string;
+  /** A copy confirmation describes the clipboard, so it clears when the text changes. */
+  copied?: boolean;
+};
 
 type Props = {
   prompt?: Prompt;
   presets: ModelPreset[];
   issues: ValidationIssue[];
+  /** The folder workspace that owns a folder prompt, used to resolve its file path. */
+  workspaceId?: string | null;
 };
 
 type ModelSelection = {
@@ -946,6 +948,54 @@ function variantSelection(variants: ModelPresetVariant[] | undefined, defaultId:
   return defaultId ?? variants[0].id;
 }
 
+type ComposerState = {
+  values: VariableValues;
+  optionValues: OptionValues;
+  modelSelection: ModelSelection;
+  rubberDuckModelSelection: ModelSelection;
+  modelContextId: string;
+  modelReasoningId: string;
+  rubberDuckContextId: string;
+  rubberDuckReasoningId: string;
+};
+
+// The state a prompt starts in. Selecting a prompt and the reset action both
+// apply it, so the two paths can never drift apart.
+function initialComposerState(prompt: Prompt, presets: ModelPreset[]): ComposerState {
+  const defaultModelId = prompt.defaultModelId && presets.some((preset) => preset.id === prompt.defaultModelId) ? prompt.defaultModelId : presets[0]?.id ?? '';
+  const values = initialVariableValues(prompt.variables);
+  const requirements = promptModelRoleRequirements(prompt);
+  const modelPreset = requirements.model === 'required' ? presets.find((preset) => preset.id === defaultModelId) : undefined;
+  const rubberDuckPreset = requirements.rubberDuckModel === 'required' ? presets.find((preset) => preset.id === defaultModelId) : undefined;
+  return {
+    values,
+    optionValues: normalizeOptionValues(prompt, values, initialOptionValues(prompt.options)),
+    modelSelection: initialModelSelection(requirements.model, defaultModelId),
+    rubberDuckModelSelection: initialModelSelection(requirements.rubberDuckModel, defaultModelId),
+    modelContextId: modelPreset ? defaultVariantId(modelPreset.contexts, modelPreset.defaultContextId) : '',
+    modelReasoningId: modelPreset ? defaultVariantId(modelPreset.reasoning, modelPreset.defaultReasoningId) : '',
+    rubberDuckContextId: rubberDuckPreset ? defaultVariantId(rubberDuckPreset.contexts, rubberDuckPreset.defaultContextId) : '',
+    rubberDuckReasoningId: rubberDuckPreset ? defaultVariantId(rubberDuckPreset.reasoning, rubberDuckPreset.defaultReasoningId) : ''
+  };
+}
+
+function sortedEntries(record: Record<string, unknown>): [string, unknown][] {
+  return Object.entries(record).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+function composerStateKey(state: ComposerState): string {
+  return JSON.stringify([
+    sortedEntries(state.values),
+    sortedEntries(state.optionValues),
+    state.modelSelection.id,
+    state.rubberDuckModelSelection.id,
+    state.modelSelection.id ? state.modelContextId : '',
+    state.modelSelection.id ? state.modelReasoningId : '',
+    state.rubberDuckModelSelection.id ? state.rubberDuckContextId : '',
+    state.rubberDuckModelSelection.id ? state.rubberDuckReasoningId : ''
+  ]);
+}
+
 function initialModelSelection(requirement: ModelRoleRequirement, defaultModelId: string): ModelSelection {
   return requirement === 'required'
     ? { id: defaultModelId, source: 'required-default' }
@@ -1142,8 +1192,12 @@ function OptionControl({
   );
 }
 
-export function Composer({ prompt, presets, issues }: Props) {
+export function Composer({ prompt, presets, issues, workspaceId }: Props) {
   const styles = useStyles();
+  const controls = useControlStyles();
+  const desktop = isDesktop();
+  const resetTitleId = useId();
+  const resetBodyId = useId();
   const [modelSelection, setModelSelection] = useState<ModelSelection>({ id: '', source: 'none' });
   const [rubberDuckModelSelection, setRubberDuckModelSelection] = useState<ModelSelection>({ id: '', source: 'none' });
   const [modelContextId, setModelContextId] = useState<string>('');
@@ -1152,7 +1206,19 @@ export function Composer({ prompt, presets, issues }: Props) {
   const [rubberDuckReasoningId, setRubberDuckReasoningId] = useState<string>('');
   const [values, setValues] = useState<VariableValues>({});
   const [optionValues, setOptionValues] = useState<OptionValues>({});
-  const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string } | undefined>();
+  const [feedback, setFeedbackState] = useState<Feedback | undefined>();
+  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [resetOpen, setResetOpen] = useState(false);
+  const resetButtonRef = useRef<HTMLButtonElement>(null);
+  const resetCancelRef = useRef<HTMLButtonElement>(null);
+
+  // Resetting discards input, so the confirmation opens on the safe choice.
+  // The surface's own focus handling runs first; this settles focus after it.
+  useEffect(() => {
+    if (!resetOpen) return;
+    const timer = setTimeout(() => resetCancelRef.current?.focus(), 0);
+    return () => clearTimeout(timer);
+  }, [resetOpen]);
   const [markerGeometry, setMarkerGeometry] = useState<MarkerGeometry[]>([]);
   const [typingScrollRequest, setTypingScrollRequest] = useState(0);
   const markerInteractions = useMemo(() => planMarkerInteractions(markerGeometry), [markerGeometry]);
@@ -1167,6 +1233,41 @@ export function Composer({ prompt, presets, issues }: Props) {
   const latestInitiatingOriginRef = useRef<string | undefined>(undefined);
   const actionSequenceRef = useRef(0);
   const typingScrollTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const clearFeedback = useCallback(() => {
+    if (feedbackTimerRef.current !== undefined) clearTimeout(feedbackTimerRef.current);
+    feedbackTimerRef.current = undefined;
+    setFeedbackState(undefined);
+  }, []);
+
+  // Success messages confirm a moment, so they clear themselves; errors carry a
+  // reason the user has to act on and stay until the next action.
+  const showFeedback = useCallback((next: Feedback) => {
+    if (feedbackTimerRef.current !== undefined) clearTimeout(feedbackTimerRef.current);
+    feedbackTimerRef.current = undefined;
+    setFeedbackState(next);
+    if (next.kind === 'success') {
+      feedbackTimerRef.current = setTimeout(() => {
+        feedbackTimerRef.current = undefined;
+        setFeedbackState(undefined);
+      }, FEEDBACK_TIMEOUT_MS);
+    }
+  }, []);
+
+  useEffect(() => () => {
+    if (feedbackTimerRef.current !== undefined) clearTimeout(feedbackTimerRef.current);
+  }, []);
+
+  const applyState = useCallback((state: ComposerState) => {
+    setValues(state.values);
+    setOptionValues(state.optionValues);
+    setModelSelection(state.modelSelection);
+    setRubberDuckModelSelection(state.rubberDuckModelSelection);
+    setModelContextId(state.modelContextId);
+    setModelReasoningId(state.modelReasoningId);
+    setRubberDuckContextId(state.rubberDuckContextId);
+    setRubberDuckReasoningId(state.rubberDuckReasoningId);
+  }, []);
 
   const cancelPreviewAnimation = useCallback(() => {
     if (animationFrameRef.current !== undefined && typeof window.cancelAnimationFrame === 'function') {
@@ -1230,38 +1331,30 @@ export function Composer({ prompt, presets, issues }: Props) {
       cancelPreviewAnimation();
       return;
     }
-    const defaultModelId = prompt.defaultModelId && presets.some((preset) => preset.id === prompt.defaultModelId) ? prompt.defaultModelId : presets[0]?.id ?? '';
-    const initialValues = initialVariableValues(prompt.variables);
-    const initialRequirements = promptModelRoleRequirements(prompt);
-    setValues(initialValues);
-    setOptionValues(normalizeOptionValues(prompt, initialValues, initialOptionValues(prompt.options)));
-    setModelSelection(initialModelSelection(initialRequirements.model, defaultModelId));
-    setRubberDuckModelSelection(initialModelSelection(initialRequirements.rubberDuckModel, defaultModelId));
-    const initialModelPreset = initialRequirements.model === 'required'
-      ? presets.find((preset) => preset.id === defaultModelId)
-      : undefined;
-    const initialRubberDuckPreset = initialRequirements.rubberDuckModel === 'required'
-      ? presets.find((preset) => preset.id === defaultModelId)
-      : undefined;
-    setModelContextId(initialModelPreset
-      ? defaultVariantId(initialModelPreset.contexts, initialModelPreset.defaultContextId)
-      : '');
-    setModelReasoningId(initialModelPreset
-      ? defaultVariantId(initialModelPreset.reasoning, initialModelPreset.defaultReasoningId)
-      : '');
-    setRubberDuckContextId(initialRubberDuckPreset
-      ? defaultVariantId(initialRubberDuckPreset.contexts, initialRubberDuckPreset.defaultContextId)
-      : '');
-    setRubberDuckReasoningId(initialRubberDuckPreset
-      ? defaultVariantId(initialRubberDuckPreset.reasoning, initialRubberDuckPreset.defaultReasoningId)
-      : '');
-    setFeedback(undefined);
+    applyState(initialComposerState(prompt, presets));
+    clearFeedback();
     latestActionRef.current = undefined;
     latestInitiatingOriginRef.current = undefined;
     setMarkerGeometry([]);
     cancelTypingScroll();
     cancelPreviewAnimation();
-  }, [cancelPreviewAnimation, cancelTypingScroll, promptSignature, presetSignature]);
+  }, [applyState, cancelPreviewAnimation, cancelTypingScroll, clearFeedback, promptSignature, presetSignature]);
+
+  const initialState = useMemo(
+    () => (prompt ? initialComposerState(prompt, presets) : undefined),
+    [promptSignature, presetSignature]
+  );
+  const currentState: ComposerState = {
+    values,
+    optionValues,
+    modelSelection,
+    rubberDuckModelSelection,
+    modelContextId,
+    modelReasoningId,
+    rubberDuckContextId,
+    rubberDuckReasoningId
+  };
+  const atInitialState = !initialState || composerStateKey(currentState) === composerStateKey(initialState);
 
   const selectedPreset = useMemo(() => presets.find((preset) => preset.id === modelSelection.id), [modelSelection.id, presets]);
   const selectedRubberDuckPreset = useMemo(() => presets.find((preset) => preset.id === rubberDuckModelSelection.id), [rubberDuckModelSelection.id, presets]);
@@ -1616,16 +1709,65 @@ export function Composer({ prompt, presets, issues }: Props) {
   // above the early return where the keyboard effect can reach it.
   const copyComposedPrompt = useCallback(async () => {
     if (!composition?.canCopy) {
-      setFeedback({ kind: 'error', message: composition?.disabledReasons[0] ?? `Copy is disabled for this ${isCommand ? 'command' : 'prompt'}.` });
+      showFeedback({ kind: 'error', message: composition?.disabledReasons[0] ?? `Copy is disabled for this ${isCommand ? 'command' : 'prompt'}.` });
       return;
     }
     try {
       await navigator.clipboard.writeText(composition.text);
-      setFeedback({ kind: 'success', message: isCommand ? 'Command copied.' : 'Prompt copied.' });
+      showFeedback({ kind: 'success', message: isCommand ? 'Command copied' : 'Prompt copied', copied: true });
     } catch {
-      setFeedback({ kind: 'error', message: `Could not copy. Select and copy the text from the ${isCommand ? 'command' : 'prompt'} preview.` });
+      showFeedback({ kind: 'error', message: `Could not copy. Select and copy the text from the ${isCommand ? 'command' : 'prompt'} preview.` });
     }
-  }, [composition, isCommand]);
+  }, [composition, isCommand, showFeedback]);
+
+  // A copy confirmation describes what is on the clipboard, so it stops being
+  // true as soon as the composed text changes.
+  const composedText = composition?.text;
+  useEffect(() => {
+    setFeedbackState((current) => (current?.copied ? undefined : current));
+  }, [composedText]);
+
+  const fileReference: PromptFileReference | undefined = desktop && prompt && prompt.source !== 'builtin' && (prompt.source === 'global' || workspaceId)
+    ? { source: prompt.source, workspaceId: prompt.source === 'folder' ? workspaceId ?? null : null, relativePath: prompt.path }
+    : undefined;
+  const fileReferenceKey = fileReference ? JSON.stringify(fileReference) : '';
+  const [resolvedPath, setResolvedPath] = useState<{ key: string; path: string } | undefined>();
+
+  const resolvePath = useCallback(async (): Promise<string | undefined> => {
+    if (!fileReference) return undefined;
+    if (resolvedPath?.key === fileReferenceKey) return resolvedPath.path;
+    const path = await promptFilePath(fileReference);
+    setResolvedPath({ key: fileReferenceKey, path });
+    return path;
+  }, [fileReferenceKey, resolvedPath]);
+
+  const copyFilePath = useCallback(async () => {
+    let path: string | undefined;
+    try {
+      path = await resolvePath();
+    } catch (error) {
+      showFeedback({ kind: 'error', message: `Could not find the file: ${toCommandError(error).message}` });
+      return;
+    }
+    if (!path) return;
+    try {
+      await navigator.clipboard.writeText(path);
+      showFeedback({ kind: 'success', message: 'Path copied' });
+    } catch {
+      showFeedback({ kind: 'error', message: 'Could not copy the file path.' });
+    }
+  }, [resolvePath, showFeedback]);
+
+  const resetToDefaults = useCallback(() => {
+    if (!prompt) return;
+    applyState(initialComposerState(prompt, presets));
+    latestActionRef.current = undefined;
+    latestInitiatingOriginRef.current = undefined;
+    cancelTypingScroll();
+    cancelPreviewAnimation();
+    setResetOpen(false);
+    showFeedback({ kind: 'success', message: 'Reset to defaults' });
+  }, [applyState, cancelPreviewAnimation, cancelTypingScroll, presets, prompt, showFeedback]);
 
   // Ctrl/Cmd+Enter copies from anywhere in the composer, including from inside a
   // variable field, so filling the last input and copying needs no mouse.
@@ -1654,7 +1796,7 @@ export function Composer({ prompt, presets, issues }: Props) {
   const copyDisabled = !composition?.canCopy;
   const previewText = composition?.text ?? '';
   const charCount = previewText.length;
-  const copyLabel = isCommand ? 'Copy command' : 'Copy composed prompt';
+  const copyLabel = isCommand ? 'Copy command' : 'Copy prompt';
   const previewLabel = isCommand ? 'Composed command' : 'Composed prompt';
   const rawTemplateLabel = isCommand ? 'Raw command template' : 'Raw template';
 
@@ -1689,16 +1831,79 @@ export function Composer({ prompt, presets, issues }: Props) {
       <div className={styles.workspace}>
         <div className={styles.previewColumn}>
           <div className={styles.actions}>
-            <button type="button" className={styles.copyButton} disabled={copyDisabled} onClick={copyComposedPrompt}>
-              <span className={styles.copyArrow} aria-hidden="true">→</span>
+            <Button
+              appearance="transparent"
+              className={controls.primary}
+              icon={<CopyRegular />}
+              disabled={copyDisabled}
+              onClick={copyComposedPrompt}
+            >
               {copyLabel}
-            </button>
-            {feedback ? (
-              <span aria-live="polite" className={`${styles.feedback} ${feedback.kind === 'success' ? styles.feedbackOk : styles.feedbackErr}`}>
-                {feedback.kind === 'success' ? <CheckmarkCircleRegular /> : <ErrorCircleRegular />}
-                {feedback.message}
-              </span>
-            ) : copyDisabled ? null : (
+            </Button>
+            {fileReference ? (
+              <Tooltip
+                relationship="description"
+                withArrow
+                onVisibleChange={(_, data) => {
+                  if (data.visible) void resolvePath().catch(() => undefined);
+                }}
+                content={
+                  <span className={styles.pathTooltip}>
+                    <span className={styles.pathTooltipTitle}>Copy file path</span>
+                    {resolvedPath?.key === fileReferenceKey ? <span className={styles.pathTooltipPath}>{resolvedPath.path}</span> : null}
+                  </span>
+                }
+              >
+                <Button
+                  appearance="transparent"
+                  className={mergeClasses(controls.icon, controls.iconBordered, controls.tallIcon)}
+                  icon={<DocumentCopyRegular />}
+                  aria-label="Copy file path"
+                  onClick={copyFilePath}
+                />
+              </Tooltip>
+            ) : null}
+            <Popover
+              open={resetOpen}
+              onOpenChange={(_, data) => setResetOpen(data.open)}
+              positioning="below-start"
+              withArrow
+              trapFocus
+            >
+              <PopoverTrigger disableButtonEnhancement>
+                <Tooltip content="Reset to defaults" relationship="label" withArrow>
+                  <Button
+                    ref={resetButtonRef}
+                    appearance="transparent"
+                    className={mergeClasses(controls.icon, controls.iconBordered, controls.tallIcon)}
+                    icon={<ArrowResetRegular />}
+                    disabledFocusable={atInitialState}
+                    aria-haspopup="dialog"
+                  />
+                </Tooltip>
+              </PopoverTrigger>
+              <PopoverSurface className={styles.resetSurface} aria-labelledby={resetTitleId} aria-describedby={resetBodyId}>
+                <span id={resetTitleId} className={styles.resetTitle}>Reset this {isCommand ? 'command' : 'prompt'}?</span>
+                <span id={resetBodyId} className={styles.resetBody}>Inputs, focus areas, and model choices return to their defaults.</span>
+                <span className={styles.resetActions}>
+                  <Button appearance="transparent" className={controls.primary} size="small" onClick={resetToDefaults}>
+                    Reset
+                  </Button>
+                  <Button ref={resetCancelRef} appearance="transparent" className={controls.secondary} size="small" onClick={() => setResetOpen(false)}>
+                    Cancel
+                  </Button>
+                </span>
+              </PopoverSurface>
+            </Popover>
+            <span role="status" aria-live="polite" className={styles.feedbackRegion}>
+              {feedback ? (
+                <span className={`${styles.feedback} ${feedback.kind === 'success' ? styles.feedbackOk : styles.feedbackErr}`}>
+                  {feedback.kind === 'success' ? <CheckmarkCircleRegular /> : <ErrorCircleRegular />}
+                  {feedback.message}
+                </span>
+              ) : null}
+            </span>
+            {feedback || copyDisabled ? null : (
               <span className={styles.shortcutHint}>{shortcutModifier} + Enter</span>
             )}
           </div>

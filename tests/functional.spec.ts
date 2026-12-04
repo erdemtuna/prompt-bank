@@ -45,7 +45,7 @@ test('category filter narrows the index', async ({ page }) => {
 
 test('copy is gated on required fields, then interpolates and copies', async ({ page }) => {
   await page.getByRole('button', { name: 'Refactor Code', exact: true }).click();
-  const copy = page.getByRole('button', { name: 'Copy composed prompt' });
+  const copy = page.getByRole('button', { name: 'Copy prompt' });
   await expect(copy).toBeDisabled();
   await expect(page.getByText('Copy disabled')).toBeVisible();
 
@@ -59,7 +59,7 @@ test('copy is gated on required fields, then interpolates and copies', async ({ 
   await expect(copy).toBeEnabled();
 
   await copy.click();
-  await expect(page.getByText('Prompt copied.')).toBeVisible();
+  await expect(page.getByText('Prompt copied', { exact: true })).toBeVisible();
   const clipboard = await page.evaluate(() => navigator.clipboard.readText());
   const previewText = (await preview.locator('pre').innerText()).trim();
   expect(normalizeText(clipboard)).toBe(normalizeText(previewText));
@@ -466,7 +466,7 @@ test.describe('Wave 1A composer fixture', () => {
     await expect(page.getByRole('tooltip')).toContainText('UI mockups and recovery-state interactions: disabled');
     await expect(preview).not.toHaveText(initialText ?? '');
 
-    await page.getByRole('button', { name: 'Copy composed prompt' }).click();
+    await page.getByRole('button', { name: 'Copy prompt' }).click();
     const clipboard = await page.evaluate(() => navigator.clipboard.readText());
     expect(normalizeText(clipboard)).toBe(normalizeText(await preview.innerText()));
 

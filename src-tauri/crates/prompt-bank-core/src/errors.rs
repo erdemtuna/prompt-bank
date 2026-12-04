@@ -29,6 +29,11 @@ pub enum PromptFsError {
     /// registry is left untouched (fail closed).
     UnknownRegistryVersion(u32),
     Json(serde_json::Error),
+    /// A prompt file reference that is not a plain relative `.md` path inside
+    /// its source, or that names the wrong scope for its source.
+    InvalidPromptPath,
+    /// The referenced prompt file, or the workspace that holds it, is gone.
+    PromptNotFound,
 }
 
 impl fmt::Display for PromptFsError {
@@ -71,6 +76,8 @@ impl fmt::Display for PromptFsError {
                 write!(f, "unsupported registry version {version}")
             }
             PromptFsError::Json(err) => write!(f, "registry is not valid JSON: {err}"),
+            PromptFsError::InvalidPromptPath => write!(f, "invalid prompt file reference"),
+            PromptFsError::PromptNotFound => write!(f, "prompt file not found"),
         }
     }
 }
@@ -105,6 +112,8 @@ impl PromptFsError {
             PromptFsError::TooDeep { .. } => "too_deep",
             PromptFsError::UnknownRegistryVersion(_) => "unknown_registry_version",
             PromptFsError::Json(_) => "json",
+            PromptFsError::InvalidPromptPath => "invalid_path",
+            PromptFsError::PromptNotFound => "not_found",
         }
     }
 
@@ -127,6 +136,8 @@ impl PromptFsError {
             PromptFsError::TooDeep { .. } => "The prompt folder is nested too deeply.",
             PromptFsError::UnknownRegistryVersion(_) => "The workspace list has an unsupported version.",
             PromptFsError::Json(_) => "The workspace list is not valid JSON.",
+            PromptFsError::InvalidPromptPath => "That prompt file reference is not valid.",
+            PromptFsError::PromptNotFound => "That prompt file no longer exists. Refresh and try again.",
         }
     }
 }

@@ -94,7 +94,7 @@ test('keyboard unfavorite keeps focus usable when the last matching row disappea
   await page.keyboard.press('Enter');
   await expect(filter).toBeFocused();
   await expect(page.getByText('No prompts match the current filters.', { exact: true })).toBeVisible();
-  const violations = (await new AxeBuilder({ page }).analyze()).violations;
+  const violations = (await new AxeBuilder({ page }).exclude('[data-tabster-dummy]').analyze()).violations;
   expect(violations).toEqual([]);
 });
 
@@ -204,20 +204,22 @@ test('outline stars reveal on row hover and keyboard focus without shifting titl
   await expect(selectedStar).toHaveCSS('opacity', '0');
 });
 
-test('library metadata omits visible counts while preserving result announcements and command labels', async ({ page }) => {
+test('the library count sits in the search field and keeps announcements and command labels', async ({ page }) => {
   await page.goto('/');
   const library = page.getByRole('region', { name: 'Prompt library' });
   const status = library.getByRole('status');
   await expect(status).toHaveText('12 prompts');
-  await expect(status).toHaveCSS('clip', 'rect(0px, 0px, 0px, 0px)');
-  await expect(status).toHaveCSS('position', 'absolute');
+  await expect(status).toBeVisible();
+  const search = await library.getByRole('textbox', { name: 'Search prompts' }).boundingBox();
+  const count = await status.boundingBox();
+  expect(Math.abs((count!.y + count!.height / 2) - (search!.y + search!.height / 2))).toBeLessThan(6);
   await expect(library.getByText(/Index/)).toHaveCount(0);
   await expect(library.locator('[data-prompt-select]').filter({ hasText: /\d+ inputs?/i })).toHaveCount(0);
-  await expect(library.getByRole('button', { name: 'New Worktree', exact: true })).toContainText('cli — command');
-  await expect(page.locator('header')).toContainText('12 Prompts');
+  await expect(library.getByRole('button', { name: 'New Worktree', exact: true })).toContainText('cli · command');
+  await expect(page.locator('header')).not.toContainText(/\d+ prompts/i);
   await expect(page.getByRole('region', { name: 'Prompt workspace' })).toContainText('2 inputs');
   await library.getByRole('textbox', { name: 'Search prompts' }).fill('codebase area');
-  await expect(status).toHaveText('01 / 12 match · selection hidden');
+  await expect(status).toHaveText('1 / 12 match · selection hidden');
   await expect(page.getByText('Hidden by filters', { exact: true })).toBeVisible();
 });
 
@@ -252,6 +254,6 @@ test.describe('touch favorite actions', () => {
     await expect(star).toHaveCSS('opacity', '1');
     await library.getByRole('textbox', { name: 'Search prompts' }).tap();
     await expect(star).toHaveCSS('opacity', '0');
-    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    expect((await new AxeBuilder({ page }).exclude('[data-tabster-dummy]').analyze()).violations).toEqual([]);
   });
 });

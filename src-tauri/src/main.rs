@@ -19,6 +19,9 @@ fn main() {
             commands::pick_workspace,
             commands::open_workspace,
             commands::remove_workspace,
+            commands::prompt_file_path,
+            commands::read_active_workspace,
+            commands::set_active_workspace,
             commands::set_window_title,
         ])
         .run(tauri::generate_context!())

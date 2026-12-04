@@ -1,8 +1,9 @@
 import {
   Button, Toast, ToastBody, Toaster, ToastFooter, ToastTitle,
-  makeStyles, useId, useToastController
+  makeStyles, mergeClasses, useId, useToastController
 } from '@fluentui/react-components';
-import { DismissRegular } from '@fluentui/react-icons';
+import { ArrowClockwiseRegular, DismissRegular } from '@fluentui/react-icons';
+import { useControlStyles } from './controlStyles';
 import { useEffect, useRef } from 'react';
 import type { FavoriteFailure } from '../data/favoritesController';
 
@@ -16,12 +17,7 @@ const useStyles = makeStyles({
     borderLeft: '3px solid var(--sw-accent-strong)',
     fontFamily: 'var(--sw-sans)'
   },
-  body: { overflowWrap: 'anywhere' },
-  action: {
-    color: 'var(--sw-ink)',
-    ':hover': { color: 'var(--sw-ink)', backgroundColor: 'var(--sw-fill)' },
-    ':active': { color: 'var(--sw-ink)' }
-  }
+  body: { overflowWrap: 'anywhere' }
 });
 
 type Props = {
@@ -33,6 +29,7 @@ type DisplayedToast = { element: HTMLDivElement | null; restoreFocus: boolean };
 
 export function FavoritesFeedback({ failures, onRetry, onDismiss }: Props) {
   const styles = useStyles();
+  const controls = useControlStyles();
   const toasterId = useId('favorite-errors');
   const { dispatchToast, dismissToast } = useToastController(toasterId);
   const displayed = useRef(new Map<string, DisplayedToast>());
@@ -54,8 +51,8 @@ export function FavoritesFeedback({ failures, onRetry, onDismiss }: Props) {
           <ToastTitle
             action={
               <Button
-                className={styles.action}
-                appearance="subtle"
+                className={mergeClasses(controls.icon, controls.iconPlain)}
+                appearance="transparent"
                 icon={<DismissRegular />}
                 aria-label="Dismiss favorite notification"
                 onClick={() => {
@@ -69,7 +66,7 @@ export function FavoritesFeedback({ failures, onRetry, onDismiss }: Props) {
           </ToastTitle>
           <ToastBody className={styles.body}>{failure.message}</ToastBody>
           <ToastFooter>
-            <Button className={styles.action} appearance="subtle" onClick={() => { void onRetry(failure.key); }}>
+            <Button className={controls.subtle} appearance="transparent" size="small" icon={<ArrowClockwiseRegular />} onClick={() => { void onRetry(failure.key); }}>
               Retry
             </Button>
           </ToastFooter>
@@ -90,7 +87,7 @@ export function FavoritesFeedback({ failures, onRetry, onDismiss }: Props) {
         }
       );
     }
-  }, [failures, onRetry, onDismiss, dismissToast, dispatchToast, styles.toast, styles.body, styles.action]);
+  }, [failures, onRetry, onDismiss, dismissToast, dispatchToast, styles.toast, styles.body, controls]);
 
   return <Toaster toasterId={toasterId} position="bottom-start" limit={2} offset={{ horizontal: 16, vertical: 16 }} />;
 }

@@ -12,9 +12,17 @@ Opening a folder creates a workspace tab containing only that folder's `.prompt-
 
 Files remain ordinary Markdown. After editing them outside the app, press Refresh to reload.
 
+The desktop app remembers which tab was active when you closed it. If a folder tab was active, that folder opens again at the next launch beside the Library. If it was the Library, the app starts there. When the remembered folder has moved or can no longer be read, the app stays on the Library and says so; the folder remains under Recent folders. The remembered tab is stored as an opaque workspace ID in the workspace list, and forgetting the folder clears it.
+
 ## Compose and copy
 
 Select a row to open its composer. Choose the workflow, focus areas, and any model guidance, then fill in the context. The preview updates as you make changes.
+
+The action bar above the preview holds **Copy prompt** (or **Copy command**), **Copy file path**, and **Reset to defaults**. A confirmation such as "Prompt copied" appears beside them and clears after a few seconds, or as soon as the composed text changes. Error messages stay until your next action.
+
+**Copy file path** copies the absolute path of the open prompt's Markdown file; hover or focus it to see the path first. It is available for global and folder prompts in the desktop app. Bundled prompts are part of the app and have no file of their own.
+
+**Reset to defaults** returns every input, option, and model choice to the prompt's starting state, the same as selecting another prompt and coming back. It asks for confirmation next to the button and is unavailable while nothing has changed.
 
 Copy stays unavailable when a required input or active model role is missing. Optional model roles begin at **No explicit model**. Selecting a model reveals its available context and reasoning choices.
 
@@ -22,7 +30,7 @@ Model labels are descriptive text, not execution settings. Required roles in the
 
 Vertical preview markers show additions relative to the initial composition; horizontal ticks show deletions. Hover or focus a marker to see which control caused the change. Markers do not enter the copied text.
 
-Use Ctrl/Cmd+K to focus search and Ctrl/Cmd+Enter to copy. All, Favorites, and the categories share one navigation strip. Search and source filters narrow the chosen view without discarding the selected composition.
+Use Ctrl/Cmd+K to focus search and Ctrl/Cmd+Enter to copy. The search field shows how many prompts are listed, or how many match while a filter is active. All, Favorites, and the categories share one navigation strip. Search and source filters narrow the chosen view without discarding the selected composition.
 
 ## Favorites
 

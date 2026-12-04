@@ -422,3 +422,72 @@ test('re-picking the same folder with changed content refreshes composer default
   // The composer refreshes to the new default, not the edit or the old default.
   await expect(page.getByLabel('topic', { exact: true })).toHaveValue('second-default');
 });
+
+type CallLog = { __pbCalls?: Array<{ cmd: string; args: unknown }> };
+
+async function overrideInvoke(page: Page, overrides: Record<string, unknown>, failOpen = false) {
+  await page.addInitScript(({ overrides, failOpen }) => {
+    const win = window as unknown as { __TAURI_INTERNALS__: Internals } & CallLog;
+    win.__pbCalls = [];
+    const base = win.__TAURI_INTERNALS__.invoke;
+    win.__TAURI_INTERNALS__.invoke = (cmd, args) => {
+      win.__pbCalls!.push({ cmd, args });
+      if (cmd === 'open_workspace' && failOpen) return Promise.reject({ kind: 'moved', message: 'The workspace folder has moved or changed.' });
+      if (cmd in overrides) return Promise.resolve(overrides[cmd]);
+      return base(cmd, args);
+    };
+  }, { overrides, failOpen });
+}
+
+const callsTo = (page: Page, cmd: string) =>
+  page.evaluate((cmd) => ((window as unknown as CallLog).__pbCalls ?? []).filter((call) => call.cmd === cmd).map((call) => call.args), cmd);
+
+test('startup reopens the folder that was active when the app closed', async ({ page }) => {
+  await overrideInvoke(page, { read_active_workspace: 'ws2' });
+  await page.goto('/');
+  await expect(page.getByRole('tab', { name: 'beta' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Library' })).toBeVisible();
+  await expect(libraryButton(page, /Beta Prompt/)).toBeVisible();
+  await expect(page.locator('header [role="alert"]')).toHaveCount(0);
+});
+
+test('startup stays on the Library with a notice when the last folder cannot be reopened', async ({ page }) => {
+  await overrideInvoke(page, { read_active_workspace: 'ws1' }, true);
+  await page.goto('/');
+  await expect(page.getByText('Your last folder, alpha, could not be reopened: The workspace folder has moved or changed.')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Library' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'alpha' })).toHaveCount(0);
+  await expect.poll(() => callsTo(page, 'set_active_workspace')).toContainEqual({ id: null });
+});
+
+test('the active tab is remembered for the next launch, and the Library clears it', async ({ page }) => {
+  await overrideInvoke(page, {});
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Recent folders' }).click();
+  await page.getByRole('menuitem', { name: 'Open alpha' }).click();
+  await expect(libraryButton(page, /Alpha Prompt/)).toBeVisible();
+  await expect.poll(async () => (await callsTo(page, 'set_active_workspace')).at(-1)).toEqual({ id: 'ws1' });
+  await page.getByRole('button', { name: 'Close alpha' }).click();
+  await expect.poll(async () => (await callsTo(page, 'set_active_workspace')).at(-1)).toEqual({ id: null });
+});
+
+test('a folder prompt copies its full file path from the action bar', async ({ page }) => {
+  const path = 'C:\\Users\\you\\code\\alpha\\.prompt-bank\\a.md';
+  await overrideInvoke(page, { prompt_file_path: path });
+  await page.goto('/');
+  await libraryButton(page, /Review a Pull Request/).click();
+  await expect(page.getByRole('button', { name: 'Copy file path' })).toHaveCount(0);
+  await page.getByRole('button', { name: /Global Tip, Global/ }).click();
+  await expect(page.getByRole('button', { name: 'Copy file path' })).toBeVisible();
+  await page.getByRole('button', { name: 'Recent folders' }).click();
+  await page.getByRole('menuitem', { name: 'Open alpha' }).click();
+  await libraryButton(page, /Alpha Prompt/).click();
+
+  const button = page.getByRole('button', { name: 'Copy file path' });
+  await button.hover();
+  await expect(page.getByRole('tooltip')).toContainText(path);
+  await button.click();
+  await expect(page.getByText('Path copied', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(path);
+  expect(await callsTo(page, 'prompt_file_path')).toContainEqual({ reference: { source: 'folder', workspaceId: 'ws1', relativePath: 'a.md' } });
+});

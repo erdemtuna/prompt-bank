@@ -48,10 +48,8 @@ const useStyles = makeStyles({
     borderLeft: '3px solid var(--sw-accent)'
   },
   noticeEyebrow: {
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '11px',
-    letterSpacing: '0.14em',
-    textTransform: 'uppercase',
+    fontFamily: 'var(--sw-sans)',
+    fontSize: '12px',
     color: 'var(--sw-accent-strong)'
   },
   noticeActions: {
@@ -260,7 +258,7 @@ export function WorkspaceView({
                 </div>
               </div>
             ) : null}
-            <Composer prompt={selectedPrompt} presets={data.presets} issues={data.issues} />
+            <Composer prompt={selectedPrompt} presets={data.presets} issues={data.issues} workspaceId={workspaceId} />
           </>
         )}
       </section>

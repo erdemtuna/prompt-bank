@@ -25,6 +25,9 @@ fn build_app() -> tauri::App<tauri::test::MockRuntime> {
             crate::commands::list_workspaces,
             crate::commands::open_workspace,
             crate::commands::remove_workspace,
+            crate::commands::prompt_file_path,
+            crate::commands::read_active_workspace,
+            crate::commands::set_active_workspace,
             crate::commands::set_window_title,
         ])
         .build(tauri::generate_context!())
@@ -139,6 +142,52 @@ fn commands_read_global_and_folder_prompts_over_ipc() {
     .unwrap_err();
     assert_eq!(invalid["kind"], "invalid_favorite");
 
+    // prompt_file_path resolves folder and global prompts to existing files.
+    let folder_path: String = tauri::test::get_ipc_response(
+        &webview,
+        request(
+            "prompt_file_path",
+            json!({ "reference": { "source": "folder", "workspaceId": id, "relativePath": "review/f.md" } }),
+        ),
+    )
+    .unwrap()
+    .deserialize()
+    .unwrap();
+    assert!(!folder_path.starts_with(r"\\?\"));
+    assert_eq!(
+        fs::canonicalize(&folder_path).unwrap(),
+        fs::canonicalize(workspace.path().join(".prompt-bank/review/f.md")).unwrap()
+    );
+    let global_path: String = tauri::test::get_ipc_response(
+        &webview,
+        request(
+            "prompt_file_path",
+            json!({ "reference": { "source": "global", "workspaceId": null, "relativePath": "writing/g.md" } }),
+        ),
+    )
+    .unwrap()
+    .deserialize()
+    .unwrap();
+    assert!(global_path.ends_with("g.md"));
+    let escape: Value = tauri::test::get_ipc_response(
+        &webview,
+        request(
+            "prompt_file_path",
+            json!({ "reference": { "source": "global", "workspaceId": null, "relativePath": "../x.md" } }),
+        ),
+    )
+    .unwrap_err();
+    assert_eq!(escape["kind"], "invalid_path");
+
+    // The active workspace round trips, and removing the workspace clears it.
+    tauri::test::get_ipc_response(&webview, request("set_active_workspace", json!({ "id": id }))).unwrap();
+    let active: Value =
+        tauri::test::get_ipc_response(&webview, request("read_active_workspace", json!({})))
+            .unwrap()
+            .deserialize()
+            .unwrap();
+    assert_eq!(active, json!(id));
+
     // remove_workspace empties the recents list.
     let after: Value =
         tauri::test::get_ipc_response(&webview, request("remove_workspace", json!({ "id": id })))
@@ -146,6 +195,12 @@ fn commands_read_global_and_folder_prompts_over_ipc() {
             .deserialize()
             .unwrap();
     assert_eq!(after.as_array().unwrap().len(), 0);
+    let cleared: Value =
+        tauri::test::get_ipc_response(&webview, request("read_active_workspace", json!({})))
+            .unwrap()
+            .deserialize()
+            .unwrap();
+    assert_eq!(cleared, Value::Null);
     let dormant: Value =
         tauri::test::get_ipc_response(&webview, request("read_favorites", json!({})))
             .unwrap()

@@ -3,7 +3,7 @@ import { FluentProvider, webLightTheme } from '@fluentui/react-components';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ModelPreset, Prompt } from '../data/schemas';
-import { Composer } from './Composer';
+import { Composer, FEEDBACK_TIMEOUT_MS } from './Composer';
 
 type FrameCallback = (timestamp: number) => void;
 
@@ -783,6 +783,93 @@ describe('Composer prompt gutter markers', () => {
     const preview = screen.getByTestId('preview-surface').querySelector('pre');
     expect(preview?.textContent).toBe('Outer {{#option inner}}Inner end{{/option}}');
     expect(markers()).toHaveLength(0);
-    expect((screen.getByRole('button', { name: 'Copy composed prompt' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: 'Copy prompt' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe('Composer action bar', () => {
+  function stubClipboard(writeText = vi.fn().mockResolvedValue(undefined)) {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    return writeText;
+  }
+
+  async function settle() {
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+  }
+
+  it('clears a copy confirmation after a pause and keeps the shortcut hint discoverable', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const writeText = stubClipboard();
+    renderComposer();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy prompt' }));
+    await settle();
+    expect(writeText).toHaveBeenCalledOnce();
+    expect(screen.getByRole('status').textContent).toBe('Prompt copied');
+    expect(screen.queryByText('Ctrl + Enter')).toBeNull();
+
+    act(() => { vi.advanceTimersByTime(FEEDBACK_TIMEOUT_MS - 1); });
+    expect(screen.getByRole('status').textContent).toBe('Prompt copied');
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(screen.getByRole('status').textContent).toBe('');
+    expect(screen.getByText(/\+ Enter$/)).toBeTruthy();
+  });
+
+  it('drops a copy confirmation as soon as the composed text changes', async () => {
+    stubClipboard();
+    renderComposer();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy prompt' }));
+    await settle();
+    expect(screen.getByRole('status').textContent).toBe('Prompt copied');
+    fireEvent.click(screen.getByRole('checkbox', { name: /Extra detail/ }));
+    await settle();
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it('keeps a copy error until the next action', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    stubClipboard(vi.fn().mockRejectedValue(new Error('denied')));
+    renderComposer();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy prompt' }));
+    await settle();
+    act(() => { vi.advanceTimersByTime(FEEDBACK_TIMEOUT_MS * 2); });
+    expect(screen.getByRole('status').textContent).toMatch(/^Could not copy/);
+  });
+
+  it('confirms a reset next to the button and returns every control to its default', async () => {
+    renderComposer();
+    const reset = screen.getByRole('button', { name: 'Reset to defaults' });
+    expect(reset.getAttribute('aria-disabled')).toBe('true');
+
+    const extra = screen.getByRole('checkbox', { name: /Extra detail/ });
+    fireEvent.click(extra);
+    await settle();
+    expect((extra as HTMLInputElement).checked).toBe(true);
+    expect(reset.getAttribute('aria-disabled')).not.toBe('true');
+
+    fireEvent.click(reset);
+    await settle();
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('Reset this prompt?');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await settle();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect((screen.getByRole('checkbox', { name: /Extra detail/ }) as HTMLInputElement).checked).toBe(true);
+
+    fireEvent.click(reset);
+    await settle();
+    fireEvent.click(await screen.findByRole('button', { name: 'Reset' }));
+    await settle();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect((screen.getByRole('checkbox', { name: /Extra detail/ }) as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByRole('status').textContent).toBe('Reset to defaults');
+    expect(reset.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('offers no file path outside the desktop app', () => {
+    renderComposer();
+    expect(screen.queryByRole('button', { name: 'Copy file path' })).toBeNull();
   });
 });

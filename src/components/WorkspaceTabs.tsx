@@ -3,15 +3,19 @@ import {
   Menu,
   MenuDivider,
   MenuItem,
+  MenuButton,
   MenuList,
   MenuPopover,
   MenuTrigger,
   Tab,
   TabList,
-  makeStyles
+  makeStyles,
+  mergeClasses
 } from '@fluentui/react-components';
+import { ChevronDownRegular, DismissRegular, FolderOpenRegular, HistoryRegular } from '@fluentui/react-icons';
 import { Fragment } from 'react';
 import type { WorkspaceSummaryDto } from '../data/desktopClient';
+import { useControlStyles } from './controlStyles';
 
 export type TabDescriptor = { id: string; label: string; closable: boolean; busy: boolean };
 
@@ -41,7 +45,9 @@ const useStyles = makeStyles({
   },
   tabs: { flexShrink: 0 },
   spacer: { flex: 1, minWidth: '8px' },
-  actions: { display: 'flex', gap: '8px', flexShrink: 0, alignItems: 'center' }
+  actions: { display: 'flex', gap: '6px', flexShrink: 0, alignItems: 'center' },
+  divider: { width: '1px', height: '18px', margin: '0 4px', backgroundColor: 'var(--sw-rule-strong)' },
+  menuButton: { '& .fui-MenuButton__menuIcon, & .fui-MenuButton__menuIcon svg': { width: '12px', height: '12px', fontSize: '12px' } }
 });
 
 export function WorkspaceTabs({
@@ -55,6 +61,7 @@ export function WorkspaceTabs({
   onForgetRecent
 }: Props) {
   const styles = useStyles();
+  const controls = useControlStyles();
   const activeTab = tabs.find((tab) => tab.id === activeTabId);
 
   return (
@@ -75,19 +82,20 @@ export function WorkspaceTabs({
       <span className={styles.spacer} />
 
       <div className={styles.actions}>
-        {activeTab?.closable ? (
-          <Button size="small" appearance="subtle" aria-label={`Close ${activeTab.label}`} onClick={() => onCloseTab(activeTab.id)}>
-            Close
-          </Button>
-        ) : null}
-        <Button size="small" appearance="secondary" onClick={onOpenFolder}>
+        <Button size="small" appearance="transparent" className={controls.secondary} icon={<FolderOpenRegular />} onClick={onOpenFolder}>
           Open folder
         </Button>
         <Menu>
           <MenuTrigger disableButtonEnhancement>
-            <Button size="small" appearance="subtle">
+            <MenuButton
+              size="small"
+              appearance="transparent"
+              className={mergeClasses(controls.subtle, styles.menuButton)}
+              icon={<HistoryRegular />}
+              menuIcon={<ChevronDownRegular />}
+            >
               Recent folders
-            </Button>
+            </MenuButton>
           </MenuTrigger>
           <MenuPopover>
             <MenuList>
@@ -105,6 +113,21 @@ export function WorkspaceTabs({
             </MenuList>
           </MenuPopover>
         </Menu>
+        {activeTab?.closable ? (
+          <>
+            <span className={styles.divider} aria-hidden="true" />
+            <Button
+              size="small"
+              appearance="transparent"
+              className={controls.subtle}
+              icon={<DismissRegular />}
+              aria-label={`Close ${activeTab.label}`}
+              onClick={() => onCloseTab(activeTab.id)}
+            >
+              Close folder
+            </Button>
+          </>
+        ) : null}
       </div>
     </div>
   );

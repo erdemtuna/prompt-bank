@@ -12,6 +12,7 @@ pub mod errors;
 pub mod favorites;
 pub mod home;
 pub mod prompt_fs;
+pub mod prompt_path;
 pub mod registry;
 
 pub use dto::{CommandError, GlobalPrompts, OpenedWorkspace, WorkspaceSummary};
@@ -22,7 +23,11 @@ pub use favorites::{
 };
 pub use home::{resolve_global_dir, resolve_global_dir_with};
 pub use prompt_fs::{read_markdown_tree, PromptFile, ReadLimits};
+pub use prompt_path::{
+    display_path, resolve_prompt_file, strip_verbatim_prefix, PromptFileReference, PromptFileSource,
+};
 pub use registry::{
-    find_by_id, load_registry, remove_workspace, save_registry, upsert_workspace, Registry,
-    WorkspaceRecord, REGISTRY_FILE, REGISTRY_VERSION,
+    active_workspace, find_by_id, load_registry, remove_workspace, save_registry,
+    set_active_workspace, upsert_workspace, Registry, UnknownWorkspace, WorkspaceRecord,
+    REGISTRY_FILE, REGISTRY_VERSION,
 };

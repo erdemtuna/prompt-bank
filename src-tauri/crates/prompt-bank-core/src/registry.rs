@@ -29,6 +29,11 @@ pub struct Registry {
     pub version: u32,
     #[serde(default)]
     pub workspaces: Vec<WorkspaceRecord>,
+    /// The workspace tab that was active when the app last closed. `None` means
+    /// the Library tab, so nothing is restored at startup. Optional on disk, so
+    /// registries written before this field existed still load.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_workspace_id: Option<String>,
 }
 
 impl Default for Registry {
@@ -36,6 +41,7 @@ impl Default for Registry {
         Self {
             version: REGISTRY_VERSION,
             workspaces: Vec::new(),
+            active_workspace_id: None,
         }
     }
 }
@@ -104,11 +110,44 @@ pub fn upsert_workspace(
     id
 }
 
-/// Remove a workspace by id, returning whether anything was removed.
+/// Remove a workspace by id, returning whether anything was removed. A removed
+/// workspace can no longer be restored, so it also stops being the active one.
 pub fn remove_workspace(registry: &mut Registry, id: &str) -> bool {
     let before = registry.workspaces.len();
     registry.workspaces.retain(|workspace| workspace.id != id);
+    if registry.active_workspace_id.as_deref() == Some(id) {
+        registry.active_workspace_id = None;
+    }
     registry.workspaces.len() != before
+}
+
+/// The remembered active workspace id, only while that workspace is still in the
+/// registry.
+pub fn active_workspace(registry: &Registry) -> Option<&str> {
+    registry
+        .active_workspace_id
+        .as_deref()
+        .filter(|id| find_by_id(registry, id).is_some())
+}
+
+/// The id passed to [`set_active_workspace`] is not a remembered workspace.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UnknownWorkspace;
+
+/// Remember which workspace is active, or `None` for the Library. Returns
+/// `Ok(true)` when the value changed, so callers can skip a redundant write.
+pub fn set_active_workspace(registry: &mut Registry, id: Option<&str>) -> Result<bool, UnknownWorkspace> {
+    if let Some(id) = id {
+        if find_by_id(registry, id).is_none() {
+            return Err(UnknownWorkspace);
+        }
+    }
+    let next = id.map(str::to_string);
+    if registry.active_workspace_id == next {
+        return Ok(false);
+    }
+    registry.active_workspace_id = next;
+    Ok(true)
 }
 
 /// Look up a workspace record by opaque id.

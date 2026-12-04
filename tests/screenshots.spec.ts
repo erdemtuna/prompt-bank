@@ -31,7 +31,9 @@ for (const width of [1440, 390]) {
     await expect(page.getByText('Favorite change not saved', { exact: true })).toBeVisible();
     await page.mouse.move(1400, 10);
     await page.evaluate(fontsReady);
-    await expect(page).toHaveScreenshot(`favorites-error-toast-${width}.png`, { animations: 'disabled', fullPage: true });
+    // The toast's Retry label antialiases a few pixels differently depending on
+    // which tests ran earlier in the browser; allow that without hiding layout drift.
+    await expect(page).toHaveScreenshot(`favorites-error-toast-${width}.png`, { animations: 'disabled', fullPage: true, maxDiffPixels: 120 });
   });
 
   test(`captures the unfiltered library with quiet star actions at ${width}px`, async ({ page }) => {

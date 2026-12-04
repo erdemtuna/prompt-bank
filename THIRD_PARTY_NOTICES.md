@@ -4,15 +4,11 @@ This project bundles the following third party assets. Their license texts are r
 
 ## Fonts
 
-This project bundles two typefaces as self hosted web fonts, delivered through the @fontsource packages. Both are licensed under the SIL Open Font License, Version 1.1.
+This project bundles one typeface as a self hosted web font, delivered through the @fontsource package. It is licensed under the SIL Open Font License, Version 1.1.
 
 ### Hanken Grotesk
 
 Copyright 2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk)
-
-### JetBrains Mono
-
-Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
 
 ### SIL Open Font License, Version 1.1
 

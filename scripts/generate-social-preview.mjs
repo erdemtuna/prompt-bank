@@ -12,13 +12,13 @@ const font = (path) => readFileSync(fileURLToPath(new URL(path, root))).toString
 
 const sans400 = font('node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-400-normal.woff2');
 const sans800 = font('node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-800-normal.woff2');
-const mono400 = font('node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2');
+const sans600 = font('node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-600-normal.woff2');
 
 const html = `<!doctype html>
 <html><head><meta charset="utf-8" /><style>
   @font-face { font-family: 'HG'; font-weight: 400; src: url(data:font/woff2;base64,${sans400}) format('woff2'); }
   @font-face { font-family: 'HG'; font-weight: 800; src: url(data:font/woff2;base64,${sans800}) format('woff2'); }
-  @font-face { font-family: 'JB'; font-weight: 400; src: url(data:font/woff2;base64,${mono400}) format('woff2'); }
+  @font-face { font-family: 'HG'; font-weight: 600; src: url(data:font/woff2;base64,${sans600}) format('woff2'); }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { width: 1280px; height: 640px; background: #faf9f6; font-family: 'HG', sans-serif; color: #15140f; overflow: hidden; }
   .accent { height: 10px; background: #e5391c; }
@@ -29,15 +29,14 @@ const html = `<!doctype html>
   .tagline { font-size: 30px; line-height: 1.35; font-weight: 400; color: #15140f; }
   .sub { margin-top: 22px; font-size: 18px; line-height: 1.6; color: #6e6b62; max-width: 520px; }
   .badges { margin-top: 40px; display: flex; gap: 10px; flex-wrap: wrap; }
-  .badge { font-family: 'JB', monospace; font-size: 12.5px; letter-spacing: 0.1em; text-transform: uppercase;
+  .badge { font-size: 14px; font-weight: 600; border-radius: 2px;
            border: 1px solid #c9c5b8; padding: 7px 11px; color: #15140f; }
   .card { flex: 1; background: #fff; border: 1px solid #e3e0d7; border-left: 4px solid #e5391c; padding: 22px 28px; }
-  .eyebrow { font-family: 'JB', monospace; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: #9c988d; }
+  .eyebrow { font-size: 13px; font-weight: 600; color: #6e6b62; }
   .row { display: flex; align-items: baseline; gap: 12px; padding: 6.5px 0; border-bottom: 1px solid #e3e0d7; }
-  .num { font-family: 'JB', monospace; font-size: 12px; color: #9c988d; width: 22px; }
+  .num { font-size: 13px; color: #9c988d; width: 22px; font-variant-numeric: tabular-nums; }
   .title { font-size: 16.5px; font-weight: 600; }
-  .cat { margin-left: auto; font-family: 'JB', monospace; font-size: 10.5px; letter-spacing: 0.12em;
-         text-transform: uppercase; color: #6e6b62; }
+  .cat { margin-left: auto; font-size: 13px; color: #6e6b62; }
   .rowSel { background: #f1efe9; margin: 0 -28px; padding-left: 24px; padding-right: 28px; border-left: 4px solid #e5391c; }
   .eyebrow { display: block; margin-bottom: 6px; }
 </style></head><body>
@@ -56,7 +55,7 @@ const html = `<!doctype html>
       </div>
     </div>
     <div class="card">
-      <div class="eyebrow">Index &mdash; 12 prompts</div>
+      <div class="eyebrow">Library &middot; 12 prompts</div>
       <div class="row rowSel"><span class="num">01</span><span class="title">Review a Pull Request</span><span class="cat">Review</span></div>
       <div class="row"><span class="num">02</span><span class="title">Review Working Tree Changes</span><span class="cat">Review</span></div>
       <div class="row"><span class="num">03</span><span class="title">Implementation Plan</span><span class="cat">Planning</span></div>
