@@ -1,5 +1,6 @@
-import { FluentProvider, Text, makeStyles, webLightTheme, type Theme } from '@fluentui/react-components';
-import { ArrowSyncRegular } from '@fluentui/react-icons';
+import { Button, FluentProvider, Text, makeStyles, mergeClasses, webLightTheme, type Theme } from '@fluentui/react-components';
+import { ArrowClockwiseRegular, ArrowSyncRegular } from '@fluentui/react-icons';
+import { useControlStyles } from './components/controlStyles';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { EmptyPrompts } from './components/EmptyPrompts';
 import { WorkspaceTabs } from './components/WorkspaceTabs';
@@ -14,15 +15,16 @@ import {
   listWorkspaces,
   openWorkspace,
   pickWorkspace,
+  readActiveWorkspace,
   readGlobalPrompts,
   removeWorkspace,
+  setActiveWorkspace,
   setWindowTitle,
   toCommandError,
   type WorkspaceSummaryDto
 } from './data/desktopClient';
 
 const SANS = "'Hanken Grotesk', 'Helvetica Neue', Helvetica, Arial, sans-serif";
-const MONO = "'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace";
 const ACCENT = '#e5391c';
 const ACCENT_HOVER = '#cf2f14';
 const ACCENT_PRESSED = '#b32910';
@@ -30,7 +32,7 @@ const ACCENT_PRESSED = '#b32910';
 const swissTheme: Theme = {
   ...webLightTheme,
   fontFamilyBase: SANS,
-  fontFamilyMonospace: MONO,
+  fontFamilyMonospace: SANS,
   colorBrandBackground: ACCENT,
   colorBrandBackgroundHover: ACCENT_HOVER,
   colorBrandBackgroundPressed: ACCENT_PRESSED,
@@ -111,11 +113,10 @@ const useStyles = makeStyles({
   },
   version: {
     flexShrink: 0,
-    fontFamily: 'var(--sw-mono)',
+    fontFamily: 'var(--sw-sans)',
     fontWeight: 600,
-    fontSize: '10px',
+    fontSize: '11px',
     lineHeight: 1,
-    letterSpacing: '0.06em',
     color: 'var(--sw-muted)',
     fontVariantNumeric: 'tabular-nums'
   },
@@ -125,46 +126,17 @@ const useStyles = makeStyles({
     overflow: 'hidden',
     whiteSpace: 'nowrap',
     textOverflow: 'ellipsis',
-    fontFamily: 'var(--sw-mono)',
+    fontFamily: 'var(--sw-sans)',
     fontWeight: 500,
-    fontSize: '11px',
-    letterSpacing: '0.12em',
-    textTransform: 'uppercase',
+    fontSize: '13px',
     color: 'var(--sw-muted)',
     '@media (max-width: 720px)': { display: 'none' }
   },
-  mastheadMeta: {
-    flexShrink: 0,
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '11px',
-    letterSpacing: '0.12em',
-    textTransform: 'uppercase',
-    color: 'var(--sw-muted)',
-    '@media (max-width: 560px)': { display: 'none' }
-  },
-  metaNum: { fontWeight: 700, color: 'var(--sw-ink)' },
   mastheadActions: {
     display: 'flex',
     alignItems: 'center',
     gap: '18px',
     flexShrink: 0
-  },
-  refreshButton: {
-    appearance: 'none',
-    cursor: 'pointer',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '8px',
-    padding: '5px 10px',
-    backgroundColor: 'transparent',
-    border: '1px solid var(--sw-rule-strong)',
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '11px',
-    letterSpacing: '0.12em',
-    textTransform: 'uppercase',
-    color: 'var(--sw-ink)',
-    ':hover': { backgroundColor: 'var(--sw-fill)' },
-    ':disabled': { cursor: 'progress', color: 'var(--sw-faint)' }
   },
   notice: {
     boxSizing: 'border-box',
@@ -174,9 +146,9 @@ const useStyles = makeStyles({
     padding: '10px 40px',
     display: 'flex',
     gap: '12px',
-    alignItems: 'baseline',
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '12px',
+    alignItems: 'center',
+    fontFamily: 'var(--sw-sans)',
+    fontSize: '13px',
     color: 'var(--sw-accent-strong)',
     '@media (max-width: 900px)': { padding: '10px 20px' }
   },
@@ -219,6 +191,7 @@ const LIBRARY_TAB: Tab = { id: 'library', kind: 'library', label: 'Library', sta
 
 export default function App() {
   const styles = useStyles();
+  const controls = useControlStyles();
   const desktop = isDesktop();
   const favoritesStorage = useMemo(createFavoritesStorage, [desktop]);
   const favorites = useFavorites(favoritesStorage);
@@ -231,6 +204,7 @@ export default function App() {
   const [notice, setNotice] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [appVersion, setAppVersion] = useState<string | null>(null);
+  const [activeRestored, setActiveRestored] = useState(false);
 
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
@@ -269,17 +243,40 @@ export default function App() {
       .catch((error) => {
         if (!cancelled) setNotice(`Global prompts could not load: ${toCommandError(error).message}`);
       });
-    listWorkspaces()
-      .then((list) => {
-        if (!cancelled) setRecents(list);
+    // Restore the folder tab that was active when the app last closed. The
+    // active tab is only persisted after this read settles, so the initial
+    // Library tab can never overwrite the remembered value.
+    Promise.all([listWorkspaces().catch(() => [] as WorkspaceSummaryDto[]), readActiveWorkspace().catch(() => null)])
+      .then(([list, activeId]) => {
+        if (cancelled) return;
+        setRecents(list);
+        if (!activeId) return;
+        const label = list.find((entry) => entry.id === activeId)?.label ?? 'workspace';
+        setTabs((prev) => (prev.some((tab) => tab.id === activeId) ? prev : [...prev, { id: activeId, kind: 'folder', label, state: 'loading' }]));
+        setActiveTabId((prev) => (prev === 'library' ? activeId : prev));
+        loadFolderInto(activeId).then((result) => {
+          if (cancelled || result.ok) return;
+          setTabs((prev) => prev.filter((tab) => tab.id !== activeId));
+          setActiveTabId((prev) => (prev === activeId ? 'library' : prev));
+          setNotice(`Your last folder, ${label}, could not be reopened: ${result.error}`);
+          setActiveWorkspace(null).catch(() => {});
+        });
       })
-      .catch(() => {});
+      .finally(() => {
+        if (!cancelled) setActiveRestored(true);
+      });
     return () => {
       cancelled = true;
     };
   }, [desktop]);
 
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? tabs[0];
+  const activeTabKind = activeTab.kind;
+
+  useEffect(() => {
+    if (!desktop || !activeRestored) return;
+    setActiveWorkspace(activeTabKind === 'folder' ? activeTabId : null).catch(() => {});
+  }, [desktop, activeRestored, activeTabId, activeTabKind]);
 
   // Ctrl/Cmd+K jumps to the index search from anywhere, including from inside a
   // composer field, so filtering never requires reaching for the mouse.
@@ -325,7 +322,7 @@ export default function App() {
       .catch(() => {});
   }
 
-  function loadFolderInto(id: string) {
+  function loadFolderInto(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
     const seq = loadSeqRef.current + 1;
     loadSeqRef.current = seq;
     setTabs((prev) => prev.map((tab) => (tab.id === id ? { ...tab, state: 'loading', loadSeq: seq, error: undefined } : tab)));
@@ -338,10 +335,12 @@ export default function App() {
               : tab
           )
         );
+        return { ok: true } as const;
       })
       .catch((error) => {
         const message = toCommandError(error).message;
         setTabs((prev) => prev.map((tab) => (tab.id === id && tab.loadSeq === seq ? { ...tab, state: 'error', error: message } : tab)));
+        return { ok: false, error: message } as const;
       });
   }
 
@@ -414,8 +413,6 @@ export default function App() {
     }
   }
 
-  const promptCountLabel = String(data.prompts.length).padStart(2, '0');
-
   return (
     <FluentProvider theme={swissTheme}>
       <div className={styles.app}>
@@ -435,20 +432,18 @@ export default function App() {
           </div>
           <span className={styles.mastheadActions}>
             {desktop ? (
-              <button
-                type="button"
-                className={styles.refreshButton}
+              <Button
+                size="small"
+                appearance="transparent"
+                className={mergeClasses(controls.secondary, controls.busy)}
+                icon={<ArrowSyncRegular />}
                 onClick={refreshPrompts}
                 disabled={refreshing}
                 title="Re-read prompt files from disk"
               >
-                <ArrowSyncRegular aria-hidden="true" />
                 {refreshing ? 'Refreshing' : 'Refresh'}
-              </button>
+              </Button>
             ) : null}
-            <span className={styles.mastheadMeta}>
-              <span className={styles.metaNum}>{promptCountLabel}</span> Prompts
-            </span>
           </span>
         </div>
         {desktop ? (
@@ -471,9 +466,9 @@ export default function App() {
         {activeTab.state === 'error' ? (
           <div className={styles.notice} role="alert">
             <span>This folder could not be read: {activeTab.error}</span>
-            <button type="button" onClick={() => loadFolderInto(activeTab.id)}>
+            <Button size="small" appearance="transparent" className={controls.subtle} icon={<ArrowClockwiseRegular />} onClick={() => loadFolderInto(activeTab.id)}>
               Retry
-            </button>
+            </Button>
           </div>
         ) : activeTab.state === 'loading' ? (
           <div className={styles.notice} role="status">

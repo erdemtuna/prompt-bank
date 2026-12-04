@@ -77,6 +77,29 @@ export async function setWindowTitle(title: string): Promise<void> {
   await invoke('set_window_title', { title });
 }
 
+export type PromptFileReference = {
+  source: 'global' | 'folder';
+  workspaceId: string | null;
+  relativePath: string;
+};
+
+/** Resolve a global or folder prompt's absolute file path in Rust. */
+export async function promptFilePath(reference: PromptFileReference): Promise<string> {
+  const path = await invoke<unknown>('prompt_file_path', { reference });
+  if (typeof path !== 'string' || !path) throw { kind: 'invalid_path', message: 'The prompt file path could not be resolved.' };
+  return path;
+}
+
+/** The workspace that was active when the app last closed, or null for the Library. */
+export async function readActiveWorkspace(): Promise<string | null> {
+  const id = await invoke<unknown>('read_active_workspace');
+  return typeof id === 'string' && id ? id : null;
+}
+
+export async function setActiveWorkspace(id: string | null): Promise<void> {
+  await invoke('set_active_workspace', { id });
+}
+
 export async function readFavorites(): Promise<FavoriteSnapshot> {
   return parseFavoriteSnapshot(await invoke<unknown>('read_favorites'));
 }

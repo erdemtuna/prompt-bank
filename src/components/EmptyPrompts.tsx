@@ -1,5 +1,7 @@
-import { makeStyles } from '@fluentui/react-components';
+import { Button, makeStyles } from '@fluentui/react-components';
+import { CheckmarkRegular, CopyRegular } from '@fluentui/react-icons';
 import { useState } from 'react';
+import { useControlStyles } from './controlStyles';
 
 const EXAMPLE_PROMPT = `---
 id: my-prompt
@@ -25,10 +27,9 @@ const useStyles = makeStyles({
     padding: '28px 0'
   },
   eyebrow: {
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '11px',
-    letterSpacing: '0.14em',
-    textTransform: 'uppercase',
+    fontFamily: 'var(--sw-sans)',
+    fontSize: '13px',
+    fontWeight: 600,
     color: 'var(--sw-accent-strong)'
   },
   heading: {
@@ -56,14 +57,12 @@ const useStyles = makeStyles({
     gap: '2px'
   },
   pathLabel: {
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '10px',
-    letterSpacing: '0.14em',
-    textTransform: 'uppercase',
+    fontFamily: 'var(--sw-sans)',
+    fontSize: '12px',
     color: 'var(--sw-muted)'
   },
   path: {
-    fontFamily: 'var(--sw-mono)',
+    fontFamily: 'var(--sw-sans)',
     fontSize: '12.5px',
     color: 'var(--sw-ink)',
     wordBreak: 'break-all'
@@ -74,7 +73,7 @@ const useStyles = makeStyles({
   },
   exampleHeader: {
     display: 'flex',
-    alignItems: 'baseline',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: '12px',
     borderBottom: '1px solid var(--sw-rule)',
@@ -85,29 +84,16 @@ const useStyles = makeStyles({
     padding: '14px 16px',
     backgroundColor: 'var(--sw-panel)',
     borderLeft: '3px solid var(--sw-ink)',
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '12px',
+    fontFamily: 'var(--sw-sans)',
+    fontSize: '13px',
     lineHeight: 1.6,
     color: 'var(--sw-ink)',
     overflowX: 'auto'
   },
-  copyLink: {
-    appearance: 'none',
-    background: 'none',
-    border: 'none',
-    padding: 0,
-    cursor: 'pointer',
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '11px',
-    letterSpacing: '0.1em',
-    textTransform: 'uppercase',
-    color: 'var(--sw-accent-strong)',
-    ':hover': { textDecoration: 'underline' }
-  },
   footnote: {
     margin: 0,
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '11px',
+    fontFamily: 'var(--sw-sans)',
+    fontSize: '12px',
     lineHeight: 1.7,
     color: 'var(--sw-muted)'
   }
@@ -121,6 +107,7 @@ type Props = {
 
 export function EmptyPrompts({ scope, folderLabel }: Props) {
   const styles = useStyles();
+  const controls = useControlStyles();
   const [copied, setCopied] = useState(false);
 
   async function copyExample() {
@@ -174,9 +161,15 @@ export function EmptyPrompts({ scope, folderLabel }: Props) {
       <div className={styles.exampleFrame}>
         <div className={styles.exampleHeader}>
           <span className={styles.pathLabel}>A prompt that works</span>
-          <button type="button" className={styles.copyLink} onClick={copyExample}>
+          <Button
+            size="small"
+            appearance="transparent"
+            className={controls.subtle}
+            icon={copied ? <CheckmarkRegular /> : <CopyRegular />}
+            onClick={copyExample}
+          >
             {copied ? 'Copied' : 'Copy example'}
-          </button>
+          </Button>
         </div>
         <pre className={styles.example}>{EXAMPLE_PROMPT}</pre>
       </div>

@@ -158,7 +158,7 @@ describe('PromptLibrary source filter', () => {
       totalPromptCount: 2
     });
 
-    expect(screen.getByRole('status').textContent).toMatch(/01 \/ 02 match/);
+    expect(screen.getByRole('status').textContent).toBe('1 / 2 match');
   });
 
   it('places Favorites directly after All in the ordinary navigation group', () => {
@@ -181,17 +181,20 @@ describe('PromptLibrary source filter', () => {
       .map((button) => button.textContent)).toEqual(['Favorites']);
   });
 
-  it('keeps the result announcement visually hidden without an Index heading', () => {
+  it('shows the result count inside the search field and announces it politely', () => {
     renderLibrary({ selectedPromptHidden: true });
     const status = screen.getByRole('status');
-    expect(status.textContent).toBe('02 prompts · selection hidden');
+    expect(status.textContent).toBe('2 prompts · selection hidden');
     expect(status.getAttribute('aria-live')).toBe('polite');
     expect(status.getAttribute('aria-atomic')).toBe('true');
-    expect(getComputedStyle(status).position).toBe('absolute');
-    expect(getComputedStyle(status).width).toBe('1px');
-    expect(getComputedStyle(status).height).toBe('1px');
-    expect(getComputedStyle(status).overflow).toBe('hidden');
+    expect(getComputedStyle(status).position).not.toBe('absolute');
+    expect(status.closest('.fui-Input')).toBe(screen.getByRole('textbox', { name: 'Search prompts' }).closest('.fui-Input'));
     expect(screen.queryByText(/Index/)).toBeNull();
+  });
+
+  it('uses the singular count for one prompt', () => {
+    renderLibrary({ totalPromptCount: 1 });
+    expect(screen.getByRole('status').textContent).toBe('1 prompt');
   });
 
   it('keeps source, category, and command metadata but omits row input counts', () => {
@@ -204,7 +207,7 @@ describe('PromptLibrary source filter', () => {
       })]
     });
     const row = screen.getByRole('button', { name: 'Command with inputs, Built in, selected' });
-    expect(within(row).getByText('Built in — cli — command')).toBeTruthy();
+    expect(within(row).getByText('Built in · cli · command')).toBeTruthy();
     expect(within(row).queryByText(/\d+ inputs?/)).toBeNull();
   });
 });

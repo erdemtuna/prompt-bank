@@ -10,7 +10,10 @@ import {
   listWorkspaces,
   openWorkspace,
   pickWorkspace,
+  promptFilePath,
+  readActiveWorkspace,
   readGlobalPrompts,
+  setActiveWorkspace,
   removeWorkspace,
   setWindowTitle,
   type CommandErrorDto,
@@ -43,6 +46,34 @@ describe('desktopClient', () => {
     });
     expect((await readFavorites()).favorites).toEqual([]);
     expect((await setFavorite({ reference, favorite: true })).favorites).toEqual([reference]);
+  });
+
+  it('resolves prompt file paths and persists the active workspace through narrow commands', async () => {
+    const reference = { source: 'folder', workspaceId: 'ws1', relativePath: 'review/a.md' } as const;
+    let active: string | null = null;
+    mockIPC((cmd, args) => {
+      if (cmd === 'prompt_file_path') {
+        expect(args).toEqual({ reference });
+        return 'C:\\code\\.prompt-bank\\review\\a.md';
+      }
+      if (cmd === 'set_active_workspace') {
+        active = (args as { id: string | null }).id;
+        return null;
+      }
+      if (cmd === 'read_active_workspace') return active;
+      throw new Error(`unexpected command ${cmd}`);
+    });
+    expect(await promptFilePath(reference)).toBe('C:\\code\\.prompt-bank\\review\\a.md');
+    expect(await readActiveWorkspace()).toBeNull();
+    await setActiveWorkspace('ws1');
+    expect(await readActiveWorkspace()).toBe('ws1');
+    await setActiveWorkspace(null);
+    expect(await readActiveWorkspace()).toBeNull();
+  });
+
+  it('rejects an empty native path instead of copying nothing', async () => {
+    mockIPC(() => '');
+    await expect(promptFilePath({ source: 'global', workspaceId: null, relativePath: 'a.md' })).rejects.toMatchObject({ kind: 'invalid_path' });
   });
 
   it('does not accept malformed native favorites as an empty success', async () => {

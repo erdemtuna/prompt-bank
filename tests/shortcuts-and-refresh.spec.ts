@@ -65,7 +65,7 @@ test('Ctrl+Enter copies the composed prompt without touching the button', async 
   // Fire the shortcut from inside a variable field, which is where a user ends up.
   await page.getByLabel('outcome', { exact: true }).press('Control+Enter');
 
-  await expect(page.getByText('Prompt copied.')).toBeVisible();
+  await expect(page.getByText('Prompt copied', { exact: true })).toBeVisible();
   const clipboard = await page.evaluate(() => navigator.clipboard.readText());
   expect(clipboard).toContain(sentinel);
 });
@@ -84,7 +84,7 @@ test('Ctrl+Enter reports why copying is blocked instead of copying nothing', asy
   await page.getByLabel('target', { exact: true }).press('Control+Enter');
 
   await expect(reason).toHaveCount(2);
-  await expect(page.getByText('Prompt copied.')).toHaveCount(0);
+  await expect(page.getByText('Prompt copied', { exact: true })).toHaveCount(0);
 });
 
 test('the shortcut hints are visible so the shortcuts are discoverable', async ({ page }) => {

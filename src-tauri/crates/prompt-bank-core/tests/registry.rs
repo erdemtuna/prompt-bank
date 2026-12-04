@@ -1,6 +1,7 @@
 use prompt_bank_core::{
-    find_by_id, load_registry, remove_workspace, save_registry, upsert_workspace, PromptFsError,
-    Registry, REGISTRY_VERSION,
+    active_workspace, find_by_id, load_registry, remove_workspace, save_registry,
+    set_active_workspace, upsert_workspace, PromptFsError, Registry, UnknownWorkspace,
+    REGISTRY_VERSION,
 };
 use tempfile::tempdir;
 
@@ -105,4 +106,40 @@ fn save_rejects_a_symlinked_target() {
 
     let err = save_registry(&link, &Registry::default()).unwrap_err();
     assert!(matches!(err, PromptFsError::Symlink(_)), "{err:?}");
+}
+
+#[test]
+fn active_workspace_round_trips_and_older_files_still_load() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("workspaces.json");
+    std::fs::write(&path, r#"{"version":1,"workspaces":[{"id":"a","path":"/p","label":"p"}]}"#).unwrap();
+    let mut registry = load_registry(&path).unwrap();
+    assert_eq!(active_workspace(&registry), None);
+
+    assert_eq!(set_active_workspace(&mut registry, Some("a")), Ok(true));
+    assert_eq!(set_active_workspace(&mut registry, Some("a")), Ok(false));
+    save_registry(&path, &registry).unwrap();
+    assert_eq!(active_workspace(&load_registry(&path).unwrap()), Some("a"));
+
+    assert_eq!(set_active_workspace(&mut registry, None), Ok(true));
+    save_registry(&path, &registry).unwrap();
+    assert!(!std::fs::read_to_string(&path).unwrap().contains("active_workspace_id"));
+}
+
+#[test]
+fn active_workspace_rejects_unknown_ids_and_clears_on_remove() {
+    let mut registry = Registry::default();
+    let id = upsert_workspace(&mut registry, "/home/u/proj", "proj", None);
+    assert_eq!(set_active_workspace(&mut registry, Some("missing")), Err(UnknownWorkspace));
+
+    set_active_workspace(&mut registry, Some(&id)).unwrap();
+    remove_workspace(&mut registry, &id);
+    assert_eq!(registry.active_workspace_id, None);
+    assert_eq!(active_workspace(&registry), None);
+}
+
+#[test]
+fn a_stale_active_id_reads_as_none() {
+    let registry = Registry { active_workspace_id: Some("gone".into()), ..Registry::default() };
+    assert_eq!(active_workspace(&registry), None);
 }

@@ -7,11 +7,14 @@ const composerFixture = '/tests/fixtures/composer.html';
 // are normalized before comparing. The composed text itself is always LF.
 const normalizeText = (value: string) => value.replace(/\r\n/g, '\n').trim();
 
+// Fluent's Tabster inserts aria-hidden `data-tabster-dummy` focus sentinels for
+// tab lists and popovers; they are framework internals, so Axe skips them.
+
 test('the default view has no serious or critical accessibility violations', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Rewrite for Clarity', exact: true })).toBeVisible();
 
-  const results = await new AxeBuilder({ page }).analyze();
+  const results = await new AxeBuilder({ page }).exclude('[data-tabster-dummy]').analyze();
   const blocking = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   const summary = blocking.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length }));
   expect(summary, JSON.stringify(summary, null, 2)).toEqual([]);
@@ -24,7 +27,7 @@ test('a selected prompt with inputs and options has no serious or critical viola
   await expect(page.getByRole('region', { name: 'Composed prompt' })).toContainText('example change');
   await page.waitForLoadState('networkidle');
 
-  const results = await new AxeBuilder({ page }).analyze();
+  const results = await new AxeBuilder({ page }).exclude('[data-tabster-dummy]').analyze();
   const blocking = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   const summary = blocking.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length }));
   expect(summary, JSON.stringify(summary, null, 2)).toEqual([]);
@@ -36,7 +39,7 @@ test('select and slider prompt controls have no serious or critical violations',
   await expect(page.getByLabel('Purpose', { exact: true })).toBeVisible();
   await expect(page.getByRole('slider', { name: 'Analysis depth' })).toBeVisible();
 
-  const results = await new AxeBuilder({ page }).analyze();
+  const results = await new AxeBuilder({ page }).exclude('[data-tabster-dummy]').analyze();
   const blocking = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   const summary = blocking.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length }));
   expect(summary, JSON.stringify(summary, null, 2)).toEqual([]);
@@ -65,12 +68,12 @@ test('the copy action is reachable and activatable by keyboard', async ({ page }
   await page.getByRole('button', { name: 'Rewrite for Clarity', exact: true }).click();
   await page.getByLabel('draft', { exact: true }).fill('Keyboard reachable content.');
 
-  const copy = page.getByRole('button', { name: 'Copy composed prompt' });
+  const copy = page.getByRole('button', { name: 'Copy prompt' });
   await copy.focus();
   await expect(copy).toBeFocused();
   await page.keyboard.press('Enter');
 
-  await expect(page.getByText('Prompt copied.')).toBeVisible();
+  await expect(page.getByText('Prompt copied', { exact: true })).toBeVisible();
   const preview = page.getByRole('region', { name: 'Composed prompt' });
   const previewText = (await preview.locator('pre').innerText()).trim();
   const clipboard = await page.evaluate(() => navigator.clipboard.readText());
@@ -194,7 +197,7 @@ test('conditional and disabled Composer states have no serious or critical viola
   await page.goto(composerFixture);
   await page.getByLabel('Technical scope', { exact: true }).selectOption('backend');
 
-  const results = await new AxeBuilder({ page }).analyze();
+  const results = await new AxeBuilder({ page }).exclude('[data-tabster-dummy]').analyze();
   const blocking = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   const summary = blocking.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length }));
   expect(summary, JSON.stringify(summary, null, 2)).toEqual([]);
@@ -238,7 +241,7 @@ test('gutter marker semantics are static, hidden, focus-safe, reduced-motion-saf
   expect(await surface.evaluate((element) => element.scrollTop)).toBe(firstPosition);
   await expect(page.getByText(/impact|affected text|modified/i)).toHaveCount(0);
 
-  const results = await new AxeBuilder({ page }).analyze();
+  const results = await new AxeBuilder({ page }).exclude('[data-tabster-dummy]').analyze();
   const blocking = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   const summary = blocking.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length }));
   expect(summary, JSON.stringify(summary, null, 2)).toEqual([]);
@@ -323,4 +326,34 @@ test('preview-only scrolling animates over frames, settles, and becomes immediat
   expect(await surface.evaluate((element) => element.scrollTop)).toBe(immediate);
   expect(await page.evaluate(() => window.scrollY)).toBe(before.page);
   expect(await rail.evaluate((element) => element.scrollTop)).toBe(before.rail);
+});
+
+test('the reset confirmation is keyboard operable and has no serious or critical violations', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Rewrite for Clarity', exact: true }).click();
+  const draft = page.getByLabel('draft', { exact: true });
+  await draft.fill('Text to throw away.');
+
+  const reset = page.getByRole('button', { name: 'Reset to defaults' });
+  await reset.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Reset this prompt?');
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+
+  const results = await new AxeBuilder({ page }).exclude('[data-tabster-dummy]').analyze();
+  const blocking = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  const summary = blocking.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length }));
+  expect(summary, JSON.stringify(summary, null, 2)).toEqual([]);
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(reset).toBeFocused();
+  await expect(draft).toHaveValue('Text to throw away.');
+
+  await page.keyboard.press('Enter');
+  await page.getByRole('dialog').getByRole('button', { name: 'Reset' }).click();
+  await expect(draft).toHaveValue('');
+  await expect(page.getByText('Reset to defaults', { exact: true })).toBeVisible();
+  await expect(reset).toHaveAttribute('aria-disabled', 'true');
 });

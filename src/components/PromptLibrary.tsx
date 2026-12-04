@@ -1,8 +1,9 @@
 import { Button, Input, Text, Tooltip, makeStyles, mergeClasses } from '@fluentui/react-components';
-import { StarFilled, StarRegular } from '@fluentui/react-icons';
+import { ArrowClockwiseRegular, ErrorCircleRegular, FilterDismissRegular, StarFilled, StarRegular } from '@fluentui/react-icons';
 import { useRef } from 'react';
 import type { Prompt } from '../data/schemas';
-import { shortcutModifier } from './promptUi';
+import { useControlStyles } from './controlStyles';
+import { formatCount, shortcutModifier } from './promptUi';
 
 const useStyles = makeStyles({
   panel: {
@@ -36,15 +37,12 @@ const useStyles = makeStyles({
     width: '100%',
     backgroundColor: 'transparent',
     '& input': {
-      fontFamily: 'var(--sw-mono)',
+      fontFamily: 'var(--sw-sans)',
       fontSize: '13px',
-      letterSpacing: '0.02em',
       color: 'var(--sw-ink)'
     },
     '& input::placeholder': {
-      fontFamily: 'var(--sw-mono)',
-      letterSpacing: '0.08em',
-      textTransform: 'uppercase',
+      fontFamily: 'var(--sw-sans)',
       fontSize: '12px',
       color: 'var(--sw-muted)'
     }
@@ -62,10 +60,8 @@ const useStyles = makeStyles({
     background: 'none',
     padding: '2px 0',
     cursor: 'pointer',
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '11px',
-    letterSpacing: '0.12em',
-    textTransform: 'uppercase',
+    fontFamily: 'var(--sw-sans)',
+    fontSize: '12px',
     color: 'var(--sw-muted)',
     borderBottom: '2px solid transparent',
     transitionProperty: 'color, border-color',
@@ -77,6 +73,7 @@ const useStyles = makeStyles({
       outline: '2px solid var(--sw-accent)',
       outlineOffset: '3px'
     },
+    '::first-letter': { textTransform: 'uppercase' },
     ':disabled': {
       cursor: 'not-allowed'
     }
@@ -86,15 +83,13 @@ const useStyles = makeStyles({
     borderBottom: '2px solid var(--sw-accent)'
   },
   summary: {
-    position: 'absolute',
-    width: '1px',
-    height: '1px',
-    padding: 0,
-    margin: '-1px',
-    overflow: 'hidden',
-    clip: 'rect(0 0 0 0)',
+flexShrink: 0,
+    marginLeft: '8px',
     whiteSpace: 'nowrap',
-    border: 0
+    fontFamily: 'var(--sw-sans)',
+    fontSize: '12px',
+    color: 'var(--sw-muted)',
+    fontVariantNumeric: 'tabular-nums'
   },
   list: {
     display: 'flex',
@@ -168,33 +163,38 @@ const useStyles = makeStyles({
     ':focus-visible': { outline: '2px solid var(--sw-accent)', outlineOffset: '-2px' }
   },
   star: {
-    minWidth: '32px',
-    width: '32px',
-    height: '32px',
+minWidth: '28px',
+    width: '28px',
+    height: '28px',
     padding: 0,
-    marginTop: '8px',
+    marginTop: '10px',
+    borderRadius: '2px',
     opacity: 0,
     pointerEvents: 'none',
-    color: 'var(--sw-accent-strong)',
-    ':hover': { color: 'var(--sw-accent-strong)', backgroundColor: 'var(--sw-fill)' },
-    ':active': { color: 'var(--sw-accent-strong)' }
+    color: 'var(--sw-muted)',
+    '& svg': { width: '16px', height: '16px', fontSize: '16px' },
+    ':hover': { color: 'var(--sw-ink)', backgroundColor: 'var(--sw-fill)' },
+    ':hover:active': { color: 'var(--sw-ink)', backgroundColor: 'var(--sw-fill)' },
+    ':focus-visible': { outline: '2px solid var(--sw-accent)', outlineOffset: '-2px' }
   },
   starFavorite: {
     opacity: 1,
-    pointerEvents: 'auto'
+    pointerEvents: 'auto',
+    color: 'var(--sw-ink)'
   },
   failed: {
     gridColumn: '1 / -1',
     padding: '0 8px 8px 52px',
     display: 'flex',
     alignItems: 'center',
-    gap: '6px',
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '11px',
+    gap: '8px',
+    fontFamily: 'var(--sw-sans)',
+    fontSize: '12px',
+    '& > span': { display: 'inline-flex', alignItems: 'center', gap: '6px' },
     color: 'var(--sw-accent-strong)'
   },
   num: {
-    fontFamily: 'var(--sw-mono)',
+    fontFamily: 'var(--sw-sans)',
     fontSize: '12px',
     fontWeight: 500,
     lineHeight: '20px',
@@ -202,7 +202,8 @@ const useStyles = makeStyles({
     fontVariantNumeric: 'tabular-nums'
   },
   numSelected: {
-    color: 'var(--sw-accent-strong)'
+color: 'var(--sw-ink)',
+    fontWeight: 600
   },
   body: {
     display: 'grid',
@@ -218,12 +219,12 @@ const useStyles = makeStyles({
     color: 'var(--sw-ink)'
   },
   meta: {
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '10px',
+display: 'inline-block',
+    fontFamily: 'var(--sw-sans)',
+    fontSize: '12px',
     fontWeight: 500,
-    letterSpacing: '0.12em',
-    textTransform: 'uppercase',
-    color: 'var(--sw-muted)'
+    color: 'var(--sw-muted)',
+    '::first-letter': { textTransform: 'uppercase' }
   },
   empty: {
     display: 'grid',
@@ -231,14 +232,13 @@ const useStyles = makeStyles({
     padding: '24px 14px'
   },
   emptyText: {
-    fontFamily: 'var(--sw-mono)',
-    fontSize: '12px',
-    letterSpacing: '0.06em',
+    fontFamily: 'var(--sw-sans)',
+    fontSize: '13px',
     color: 'var(--sw-muted)'
   },
   emptyActions: {
     display: 'flex',
-    gap: '16px',
+    gap: '6px',
     flexWrap: 'wrap'
   }
 });
@@ -295,12 +295,13 @@ export function PromptLibrary({
   onShowSelectedPrompt
 }: Props) {
   const styles = useStyles();
+  const controls = useControlStyles();
   const selectionRefs = useRef(new Map<string, HTMLButtonElement>());
   const favoriteFilterRef = useRef<HTMLButtonElement>(null);
   const filtersAreActive = Boolean(search.trim()) || category !== 'all' || sourceFilter !== 'all' || favoritesOnly;
   const resultSummary = filtersAreActive
-    ? `${String(prompts.length).padStart(2, '0')} / ${String(totalPromptCount).padStart(2, '0')} match`
-    : `${String(totalPromptCount).padStart(2, '0')} prompts`;
+    ? `${prompts.length} / ${totalPromptCount} match`
+    : formatCount(totalPromptCount, 'prompt');
 
   return (
     <section className={styles.panel} aria-label="Prompt library">
@@ -313,6 +314,12 @@ export function PromptLibrary({
           placeholder={`Search  ·  ${shortcutModifier}+K`}
           value={search}
           onChange={(_, data) => onSearchChange(data.value)}
+          contentAfter={
+            <Text className={styles.summary} role="status" aria-live="polite" aria-atomic="true">
+              {resultSummary}
+              {selectedPromptHidden ? ' · selection hidden' : ''}
+            </Text>
+          }
         />
         {showSourceFilter ? (
           <div className={styles.filters} role="group" aria-label="Filter by source">
@@ -368,18 +375,19 @@ export function PromptLibrary({
         </div>
       </div>
 
-      <Text className={styles.summary} role="status" aria-live="polite" aria-atomic="true">
-        {resultSummary}
-        {selectedPromptHidden ? ' · selection hidden' : ''}
-      </Text>
-
       <div className={styles.list}>
         {prompts.length === 0 ? (
           <div className={styles.empty}>
             <Text className={styles.emptyText}>No prompts match the current filters.</Text>
             <div className={styles.emptyActions}>
-              <button type="button" className={`${styles.filter} ${styles.filterActive}`} onClick={onClearFilters}>Clear filters</button>
-              {selectedPromptHidden ? <button type="button" className={styles.filter} onClick={onShowSelectedPrompt}>Show selected</button> : null}
+              <Button size="small" appearance="transparent" className={controls.secondary} icon={<FilterDismissRegular />} onClick={onClearFilters}>
+                Clear filters
+              </Button>
+              {selectedPromptHidden ? (
+                <Button size="small" appearance="transparent" className={controls.subtle} onClick={onShowSelectedPrompt}>
+                  Show selected
+                </Button>
+              ) : null}
             </div>
           </div>
         ) : prompts.map((prompt, index) => {
@@ -411,7 +419,7 @@ export function PromptLibrary({
                 <span className={isSelected ? `${styles.num} ${styles.numSelected}` : styles.num}>{number}</span>
                 <span className={styles.body}>
                   <span className={styles.title}>{prompt.title}</span>
-                  <span className={styles.meta}>{metaParts.join(' — ')}</span>
+                  <span className={styles.meta}>{metaParts.join(' · ')}</span>
                 </span>
               </button>
               <Tooltip content={favorite.unsaved ? `${starLabel}. Not saved.` : starLabel} relationship="description">
@@ -436,8 +444,8 @@ export function PromptLibrary({
               </Tooltip>
               {favorite.unsaved ? (
                 <div className={styles.failed}>
-                  <span>Not saved</span>
-                  <Button appearance="subtle" size="small" onClick={() => onRetryFavorite(prompt)}>
+                  <span><ErrorCircleRegular aria-hidden="true" />Not saved</span>
+                  <Button appearance="transparent" size="small" className={controls.subtle} icon={<ArrowClockwiseRegular />} onClick={() => onRetryFavorite(prompt)}>
                     Retry
                   </Button>
                 </div>

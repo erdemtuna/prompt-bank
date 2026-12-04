@@ -24,9 +24,9 @@ Installers are currently unsigned. Windows and macOS may show warnings; the repo
 
 Twelve prompts cover reviews, planning, investigations, debugging, refactoring, and writing. Star the ones you use often and find them under Favorites beside All. Model choices shape the copied text; they do not configure or call a provider.
 
-**Ctrl/Cmd+K** jumps to search. **Ctrl/Cmd+Enter** copies the prompt.
+**Ctrl/Cmd+K** jumps to search. **Ctrl/Cmd+Enter** copies the prompt. Beside the copy button you can copy the prompt file's full path or reset the composer to its defaults. The desktop app reopens the folder you were working in when you last closed it.
 
-See the [usage guide](docs/usage.md) for prompt sources, favorites, and preview markers.
+See the [usage guide](docs/usage.md) for prompt sources, favorites, the action bar, and preview markers.
 
 ## Add your own prompts
 
