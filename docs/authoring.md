@@ -12,6 +12,20 @@ The same prompt format works in three places, and Prompt Bank shows them togethe
 
 Global and folder prompts stay on your machine and are never committed or bundled. The rest of this guide applies to all three.
 
+## Validate a prompt tree
+
+With the dependencies installed (`npm ci`) in a Prompt Bank checkout, run this from the project that owns the prompts:
+
+```sh
+npm --prefix "<prompt-bank-checkout>" run validate -- --prompt-root .prompt-bank
+```
+
+The path can point to any prompt tree. Prompt Bank recursively validates its Markdown against the schema, checks collection rules such as duplicate IDs and missing default presets, and composes every effective control state. Relative paths are resolved from the directory where you invoke npm, not from the Prompt Bank checkout. Running `npm run validate` in Prompt Bank with no arguments still checks the bundled prompts.
+
+If your project keeps a copy of the model presets, add `--presets prompt-bank/model-presets.yaml`. The validator compares the parsed presets with the checkout's `model-presets.yaml`: comments and YAML formatting do not count as drift, but changed labels, defaults, variants, or ordering do. Composition always uses the checkout's presets, not the mirror. The command exits nonzero on validation errors or drift.
+
+The limit is 4,096 effective states per prompt. For an external tree that intentionally exceeds it, pass `--matrix-limit <states>` (up to 65,536). The command fails rather than validating only part of a matrix. Project-specific assertions about wording or workflows belong in the project that owns those prompts.
+
 ## The shape of a prompt
 
 Every prompt is a single Markdown file under a `<category>/` folder in one of the locations above. It has YAML frontmatter, then the template body.
